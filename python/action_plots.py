@@ -1291,7 +1291,7 @@ def action_plots(config: ConfigParser) -> Path:
 
     out_tex = out_dir / "photometry_output_table.tex"
 
-        # 1) Read CSV and accumulate per-object colour
+    # 1) Read CSV and accumulate per-object colour
     # Main science magnitude: mag_ab.
     # mag_ab_apcorr remains available for comparison/table, but is not required for the plot.
     mag_col = "mag_ab"
@@ -1416,24 +1416,42 @@ def action_plots(config: ConfigParser) -> Path:
         f"Vpred scatter={vpred_scatter_mag:.3f} mag"
     )
 
-
+    pluto_tex = out_dir / "pluto_photometry_output_table.tex"
     export_photometry_csv_to_latex(
         phot_csv=phot_csv,
-        out_tex=out_tex,
+        out_tex=pluto_tex,
         columns=latex_columns,
         caption=(
-            "Frame-level UVW1 photometric measurements retained after screening and "
-            "photometric extraction. The table reports the final corrected count rate, "
-            "the calibrated AB magnitude, and the SSOSS predicted visual magnitude at "
-            "the observation epoch. The time-resolved Pluto sequence is reported separately."
+            "Frame-level UVW1 photometric measurements of Pluto. "
+            "The table reports the final corrected count rate, "
+            "the calibrated AB magnitude, and the SSOSS predicted visual magnitude "
+            "at the observation epoch."
         ),
-        label="tab:photometry_output",
+        label="tab:pluto_photometry_output",
         max_rows=None,
         rocks_cache_path=cache_path,
         landscape=False,
         valid_photometry_only=True,
-        exclude_targets={"Pluto"},
+        include_targets={"Pluto"},
     )
+
+    # export_photometry_csv_to_latex(
+    #     phot_csv=phot_csv,
+    #     out_tex=out_tex,
+    #     columns=latex_columns,
+    #     caption=(
+    #         "Frame-level UVW1 photometric measurements retained after screening and "
+    #         "photometric extraction. The table reports the final corrected count rate, "
+    #         "the calibrated AB magnitude, and the SSOSS predicted visual magnitude at "
+    #         "the observation epoch. The time-resolved Pluto sequence is reported separately."
+    #     ),
+    #     label="tab:photometry_output",
+    #     max_rows=None,
+    #     rocks_cache_path=cache_path,
+    #     landscape=False,
+    #     valid_photometry_only=True,
+    #     exclude_targets={"Pluto"},
+    # )
 
     # Always regenerate the current quasi-simultaneous UVW1--optical sample
     # when MULTIBAND_U/B/V paths are configured.
@@ -3560,6 +3578,7 @@ def export_photometry_csv_to_latex(
     landscape: bool = True,
     valid_photometry_only: bool = False,
     exclude_targets: Optional[set[str]] = None,
+    include_targets: Optional[set[str]] = None,
 ) -> None:
     """
     Export selected columns from photometry_output.csv to a LaTeX table.
@@ -3585,26 +3604,6 @@ def export_photometry_csv_to_latex(
             )
 
         lines: list[str] = []
-        # # lines.append(r"\begin{table*}[t]")
-        # # lines.append(r"\centering")
-        # # # 14 columnas -> lo más seguro es usar \scriptsize y tabular con l's.
-        # # lines.append(r"\scriptsize")
-        # # col_spec = "l" * len(columns)
-        # # lines.append(rf"\begin{{tabular}}{{{col_spec}}}")
-        # if landscape:
-        #     lines.append(r"\begin{sidewaystable*}[p]")
-        # else:
-        #     lines.append(r"\begin{table*}[t]")
-
-        # lines.append(r"\centering")
-        # lines.append(r"\scriptsize")
-        # lines.append(r"\setlength{\tabcolsep}{3pt}")
-        # lines.append(r"\renewcommand{\arraystretch}{1.05}")
-
-        # col_spec = "l" * len(columns)
-        # lines.append(r"\resizebox{\textwidth}{!}{%")
-        # lines.append(rf"\begin{{tabular}}{{{col_spec}}}")
-        # lines.append(r"\toprule")
         lines.append(r"\begin{table*}[t]")
         lines.append(r"\centering")
         lines.append(r"\small")
@@ -3624,25 +3623,10 @@ def export_photometry_csv_to_latex(
         lines.append(header)
         lines.append(r"\midrule")
 
-        # Rows
         n = 0
-        # for row in reader:
-        #     vals = []
-        #     for c in columns:
-        #         v = row.get(c, "")
-        #         # Normaliza None/"None"
-        #         if v is None:
-        #             v = ""
-        #         v_str = str(v).strip()
-        #         if v_str.lower() in {"none", "nan", "null"}:
-        #             v_str = ""
-        #         vals.append(_latex_escape(v_str))
-        #     lines.append(" & ".join(vals) + r" \\")
-        #     n += 1
-        #     if max_rows is not None and n >= max_rows:
-        #         break
-                # Rows
+        
         excluded_keys = {_rocks_lookup_key(x) for x in (exclude_targets or set())}
+        included_keys = {_rocks_lookup_key(x) for x in (include_targets or set())}
 
         for row in reader:
             # The manuscript table is a record of actual frame-level photometry,
@@ -3650,10 +3634,15 @@ def export_photometry_csv_to_latex(
             if valid_photometry_only and _to_float(row.get("mag_ab")) is None:
                 continue
 
-            if excluded_keys:
-                row_name = row.get("target_name") or row.get("sso_name") or ""
-                if _rocks_lookup_key(str(row_name)) in excluded_keys:
-                    continue
+            row_name = row.get("target_name") or row.get("sso_name") or ""
+            row_key = _rocks_lookup_key(str(row_name))
+
+            if included_keys and row_key not in included_keys:
+                continue
+
+            if excluded_keys and row_key in excluded_keys:
+                continue
+            
 
             # Parse numeric pairs we want to format consistently
             cr = _to_float(row.get("count_rate"))
