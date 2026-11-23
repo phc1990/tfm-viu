@@ -14,6 +14,11 @@ import sys
 
 import matplotlib.pyplot as plt
 import rocks
+from src.plots.taxonomy_catalog import (
+    TaxonomyCatalog, GROUP_ORDER, GROUP_COLORS, GROUP_MARKERS,
+    COLOUR_PLOT_ORDER, COLOUR_PLOT_COLORS, COLOUR_PLOT_MARKERS,
+    GROUP_ORDER_MAX, CLASS_PLOT_COLORS, CLASS_PLOT_MARKERS, colour_plot_group,
+)
 import numpy as np
 from astropy.io import fits
 from astropy.time import Time
@@ -1266,12 +1271,52 @@ def export_repeated_photometry_variability(
 # Main action
 # -----------------------------
 def action_plots(config: ConfigParser) -> Path:
-    phot_csv = Path(config["PHOTOMETRY"]["FILEPATH"]).expanduser()
-    if not phot_csv.exists():
-        raise FileNotFoundError(f"photometry_output.csv not found: {phot_csv}")
+    original_phot_csv = Path(config["PHOTOMETRY"]["FILEPATH"]).expanduser()
+    if not original_phot_csv.exists():
+        raise FileNotFoundError(f"photometry_output.csv not found: {original_phot_csv}")
 
-    out_dir = _plots_output_dir(config, phot_csv)
+    out_dir = _plots_output_dir(config, original_phot_csv)
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Apply the QC exclusion to a derived analysis input. This protects the
+    # validated primary photometry CSV while ensuring ALL downstream products
+    # (tables, quasi-simultaneous analysis, light curves, plots) use the same
+    # object selection. The filtered CSV documents precisely what was used.
+    exclude_raw = config.get("PLOTS", "EXCLUDE_OBJECTS", fallback="")
+    exclude_keys = {
+        _rocks_lookup_key(name)
+        for name in re.split(r"[,;]", exclude_raw)
+        if name.strip()
+    }
+    phot_csv = original_phot_csv
+    if exclude_keys:
+        analysis_csv = out_dir / "photometry_analysis_input.csv"
+        if analysis_csv.resolve() == original_phot_csv.resolve():
+            raise ValueError("Analysis input would overwrite primary photometry CSV")
+        with original_phot_csv.open("r", newline="", encoding="utf-8") as src:
+            reader = csv.DictReader(_iter_noncomment_lines(src))
+            fields = list(reader.fieldnames or [])
+            name_field = "target_name" if "target_name" in fields else "sso_name" if "sso_name" in fields else None
+            if name_field is None:
+                raise ValueError("Cannot filter exclusions: no target_name/sso_name")
+            keep_rows = []
+            excluded_counts = {}
+            for record in reader:
+                name = str(record.get(name_field) or "").strip()
+                if _rocks_lookup_key(name) in exclude_keys:
+                    excluded_counts[name] = excluded_counts.get(name, 0) + 1
+                else:
+                    keep_rows.append(record)
+        matched = {_rocks_lookup_key(name) for name in excluded_counts}
+        missing_exclusions = exclude_keys - matched
+        if missing_exclusions:
+            raise ValueError(f"Excluded object(s) not present in active input: {sorted(missing_exclusions)}")
+        with analysis_csv.open("w", newline="", encoding="utf-8") as dst:
+            writer = csv.DictWriter(dst, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(keep_rows)
+        phot_csv = analysis_csv
+        print(f"[PLOTS][QC] Excluded {excluded_counts}; primary CSV unchanged; analysis input: {phot_csv}")
     out_png = out_dir / "color_diagram_mag_ab_vs_vmag_taxonomy.png"
     cache_path = out_dir / "rocks_cache.json"
 
@@ -1384,6 +1429,17 @@ def action_plots(config: ConfigParser) -> Path:
             raise ValueError(
                 f"No valid rows to plot. Need numeric v_mag_1 and {mag_col} in {phot_csv}"
             )
+
+    # Authoritative classification for the science results.  The Max CSV is
+    # object-level, so load it once and fail early for missing objects.
+    taxonomy_path = config.get("PLOTS", "TAXONOMY_FILEPATH", fallback="").strip()
+    taxonomy_catalog = TaxonomyCatalog(Path(taxonomy_path)) if taxonomy_path else None
+    if taxonomy_catalog is not None:
+        for obj_name in measurements:
+            taxonomy_catalog.lookup(obj_name)
+        print(f"[PLOTS][TAXONOMY] {len(taxonomy_catalog.by_name)} records in {taxonomy_catalog.path}; all photometry objects matched")
+    else:
+        print("[PLOTS][TAXONOMY][WARNING] No TAXONOMY_FILEPATH set: using legacy rocks class/group")
 
     print(f"[PLOTS][ROCKS][DBG] names for table lookup: {len(set(all_table_names))}")
     
@@ -1601,7 +1657,21 @@ def action_plots(config: ConfigParser) -> Path:
         pv = _to_float(info.get("pv"))
         d_km = _to_float(info.get("diameter_km"))
         rocks_number = info.get("rocks_number")
-        family = _taxonomy_bucket(tax_class)
+        # Max's individual class overrides the rocks taxonomy, but rocks
+        # albedo and diameter remain independent input measurements.
+        if taxonomy_catalog is not None:
+            assigned = taxonomy_catalog.lookup(name, rocks_number=rocks_number)
+            tax_class = assigned.class_label
+            formal_complex = assigned.formal_complex
+            family = assigned.plot_group
+            taxonomy_source = "Mahlke2022:Max_supplied_CSV"
+            raw_complex = assigned.complex_csv_raw
+            rocks_number = assigned.number
+        else:
+            formal_complex = None
+            family = _taxonomy_bucket(tax_class)
+            taxonomy_source = "rocks_legacy"
+            raw_complex = None
 
         if tax_class:
             resolved_tax += 1
@@ -1615,7 +1685,7 @@ def action_plots(config: ConfigParser) -> Path:
         xerrs.append(xerr)
         yerrs.append(yerr)
         uv_minus_v.append(color_mean)
-        buckets.append(family)
+        buckets.append(colour_plot_group(tax_class))
         tax_labels.append(str(tax_class or "UNK"))
 
         r_value = float(refl["reflectance_uv_v"])
@@ -1636,7 +1706,12 @@ def action_plots(config: ConfigParser) -> Path:
                 "target_name": name,
                 "rocks_number": rocks_number,
                 "taxonomy_class": tax_class,
-                "taxonomy_family": family,
+                "taxonomy_complex": formal_complex,
+                "taxonomy_group": family,
+                "taxonomy_colour_plot_group": colour_plot_group(tax_class),
+                "taxonomy_family": family,   # compatibility with existing exporters
+                "taxonomy_source": taxonomy_source,
+                "taxonomy_complex_csv_raw": raw_complex,
                 "n_frames": len(colour_vals),
                 "uvw1_minus_vpred": color_mean,
                 "uvw1_minus_vpred_err_phot": color_err,
@@ -1672,6 +1747,7 @@ def action_plots(config: ConfigParser) -> Path:
             reflectance_frames.append(
                 {
                     "target_name": name,
+                    "taxonomy_class": tax_class,
                     "taxonomy_family": family,
                     "snr_raw": float(r["snr_raw"]),
                     "reflectance_uv_v": frame_refl["reflectance_uv_v"],
@@ -1953,226 +2029,133 @@ def action_plots(config: ConfigParser) -> Path:
 
 def export_uvw1_vs_vpred_taxonomy_plot(
     output_dir: Path,
-    xs: list[float],                      # V_pred
-    ys: list[float],                      # m_UVW1,AB
+    xs: list[float],
+    ys: list[float],
     yerrs: list[Optional[float]],
     buckets: list[str],
     object_rows: list[dict[str, Any]],
-
 ) -> None:
+    """UVW1 vs Vpred with inverse-variance weighted C-/M/S- colour lines.
+
+    For this plot ONLY, C-={B,C,Ch,P,D}, M={K,L,M}, S-={S,V}.
+    These are extended comparison groups, not the formal Mahlke complexes.
+    Each object has one colour, irrespective of number of UVW1 frames.
     """
-    Plot object-level UVW1 AB magnitude versus predicted V magnitude,
-    coloured by taxonomic family, and overplot the C- and S-complex
-    mean-colour relations as unit-slope dashed lines.
-
-    Outputs:
-      - uvw1_vs_vpred_taxonomy.png
-      - uvw1_vs_vpred_taxonomy.pdf
-    """
-
-
-        
     output_dir.mkdir(parents=True, exist_ok=True)
+    fig, ax = plt.subplots(figsize=(7.2, 5.6))
+    xx = np.linspace(float(np.nanmin(xs)), float(np.nanmax(xs)), 200)
 
-    png_path = output_dir / "uvw1_vs_vpred_taxonomy.png"
-    pdf_path = output_dir / "uvw1_vs_vpred_taxonomy.pdf"
-    
-    family_colors = {
-        "C": "tab:blue",
-        "S": "tab:orange",
-        "X": "tab:green",
-        "B": "tab:purple",
-        "D": "tab:red",
-        "V": "tab:brown",
-        "L": "tab:pink",
-        "K": "tab:olive",
-        "OTHER": "0.45",
-        "UNK": "0.65",
-    }
-
-    fig, ax = plt.subplots(figsize=(7.0, 5.5))
-
-    order = ["C", "S", "X", "B", "D", "V", "L", "K", "OTHER", "UNK"]
-
-    # def _weighted_mean_colour_for_family(fam: str) -> Optional[float]:
-        # idx = [i for i, b in enumerate(buckets) if b == fam]
-        # if not idx:
-        #     return None
-
-        # cols = np.array([ys[i] - xs[i] for i in idx], dtype=float)
-        # errs = np.array(
-        #     [
-        #         np.nan if yerrs[i] is None else float(yerrs[i])
-        #         for i in idx
-        #     ],
-        #     dtype=float,
-        # )
-
-        # valid = np.isfinite(cols) & np.isfinite(errs) & (errs > 0)
-        # if not np.any(valid):
-        #     # fallback unweighted
-        #     valid2 = np.isfinite(cols)
-        #     if not np.any(valid2):
-        #         return None
-        #     return float(np.mean(cols[valid2]))
-
-        # w = 1.0 / errs[valid] ** 2
-        # return float(np.sum(w * cols[valid]) / np.sum(w))
-    def _weighted_mean_colour_for_family(fam: str) -> Optional[float]:
-        fam_rows = [
-            r for r in object_rows
-            if r.get("taxonomy_family") == fam
-            and _finite_float(r.get("uvw1_minus_vpred")) is not None
-        ]
-
-        if not fam_rows:
-            return None
-
-        cols = np.array(
-            [
-                float(r["uvw1_minus_vpred"])
-                for r in fam_rows
-            ],
-            dtype=float,
-        )
-
-        errs = np.array(
-            [
-                np.nan
-                if _finite_float(r.get("uvw1_minus_vpred_err_phot")) is None
-                else float(r["uvw1_minus_vpred_err_phot"])
-                for r in fam_rows
-            ],
-            dtype=float,
-        )
-
-        valid = np.isfinite(cols) & np.isfinite(errs) & (errs > 0)
-
-        if not np.any(valid):
-            return float(np.mean(cols))
-
-        weights = 1.0 / errs[valid] ** 2
-
-        return float(
-            np.sum(weights * cols[valid]) / np.sum(weights)
-        )
-    # ------------------------------------------------------------
-    # Scatter points by family
-    # ------------------------------------------------------------
-    for fam in order:
-        idx = [i for i, b in enumerate(buckets) if b == fam]
-        if not idx:
+    extended_summary = []
+    for fam in COLOUR_PLOT_ORDER:
+        indices = [i for i, bucket in enumerate(buckets) if bucket == fam]
+        if not indices:
             continue
-
-        xb = [xs[i] for i in idx]
-        yb = [ys[i] for i in idx]
-        yeb = [0.0 if yerrs[i] is None else float(yerrs[i]) for i in idx]
-        has_yerr = any(e > 0 for e in yeb)
-
-        col = family_colors.get(fam, "0.5")
+        col = COLOUR_PLOT_COLORS[fam]
+        xb = [xs[i] for i in indices]
+        yb = [ys[i] for i in indices]
+        yeb = [0.0 if yerrs[i] is None else float(yerrs[i]) for i in indices]
+        ax.errorbar(
+            xb, yb, yerr=yeb if any(v > 0 for v in yeb) else None,
+            fmt=COLOUR_PLOT_MARKERS[fam], color=col, ecolor=col,
+            markersize=5, elinewidth=0.8, linewidth=0.8, capsize=2,
+            alpha=0.6 if fam == "UNK" else 0.9,
+            label="_nolegend_" if fam == "UNK" else f"{fam} (N={len(indices)})",
+        )
 
         if fam == "UNK":
-            ax.errorbar(
-                xb, yb,
-                yerr=yeb if has_yerr else None,
-                fmt="o",
-                markersize=4,
-                capsize=2,
-                elinewidth=0.8,
-                linewidth=0.8,
-                alpha=0.55,
-                color=col,
-                ecolor=col,
-                markerfacecolor=col,
-                markeredgecolor=col,
-                label="UNK",
-            )
-        elif fam == "OTHER":
-            ax.errorbar(
-                xb, yb,
-                yerr=yeb if has_yerr else None,
-                fmt="o",
-                markersize=4,
-                capsize=2,
-                elinewidth=0.8,
-                linewidth=0.8,
-                alpha=0.70,
-                color=col,
-                ecolor=col,
-                markerfacecolor="none",
-                markeredgecolor=col,
-                label="OTHER",
-            )
-        else:
-            ax.errorbar(
-                xb, yb,
-                yerr=yeb if has_yerr else None,
-                fmt="o",
-                markersize=4,
-                capsize=2,
-                elinewidth=0.8,
-                linewidth=0.8,
-                alpha=0.85,
-                color=col,
-                ecolor=col,
-                markerfacecolor=col,
-                markeredgecolor=col,
-                label=fam,
-            )
-    # ------------------------------------------------------------
-    # C and S mean-colour lines (unit slope)
-    # ------------------------------------------------------------
-    x_all = np.array(xs, dtype=float)
-    x_min = float(np.nanmin(x_all))
-    x_max = float(np.nanmax(x_all))
-    xx = np.linspace(x_min, x_max, 200)
-
-    line_info = []
-    # for fam in ("C", "S"):
-    #     mean_col = _weighted_mean_colour_for_family(fam)
-    #     if mean_col is None:
-    #         continue
-
-    #     yy = xx + mean_col
-    #     line, = ax.plot(
-    #         xx,
-    #         yy,
-    #         linestyle="--",
-    #         linewidth=1.2,
-    #         label=rf"{fam}: $\langle \mathrm{{UVW1}}-V_{{\rm pred}}\rangle = {mean_col:.3f}$",
-    #     )
-    #     line_info.append((fam, mean_col))
-    for fam in ("C", "S"):
-        mean_col = _weighted_mean_colour_for_family(fam)
-        if mean_col is None:
             continue
+        fam_rows = [
+            row for row in object_rows
+            if row.get("taxonomy_colour_plot_group") == fam
+            and _finite_float(row.get("uvw1_minus_vpred")) is not None
+        ]
+        vals = np.array([float(r["uvw1_minus_vpred"]) for r in fam_rows], dtype=float)
+        errs = np.array([
+            float(r["uvw1_minus_vpred_err_phot"])
+            if _finite_float(r.get("uvw1_minus_vpred_err_phot")) is not None else np.nan
+            for r in fam_rows
+        ], dtype=float)
+        mask = np.isfinite(vals) & np.isfinite(errs) & (errs > 0)
+        if not mask.any():
+            raise ValueError(f"No valid photometric errors for weighted {fam} mean")
+        weights = 1.0 / np.square(errs[mask])
+        mean_col = float(np.sum(weights * vals[mask]) / np.sum(weights))
+        # Separate line styles because M and S- have nearly identical means.
+        line_styles = {"C-": "--", "M": ":", "S-": "-."}
+        ax.plot(xx, xx + mean_col, linestyle=line_styles[fam], linewidth=1.7, color=col,
+                label=rf"{fam}: $\langle\mathrm{{UVW1}}-V_{{\rm pred}}\rangle_w={mean_col:.3f}$")
+        extended_summary.append({
+            "group": fam,
+            "classes": ",".join(sorted({str(r.get("taxonomy_class")) for r in fam_rows})),
+            "N": len(vals),
+            "weighted_mean_UVW1_minus_Vpred": mean_col,
+            "weighted_mean_err_phot": float(1.0 / math.sqrt(np.sum(weights))),
+            "median_UVW1_minus_Vpred": float(np.median(vals)),
+            "p16_UVW1_minus_Vpred": float(np.percentile(vals, 16)),
+            "p84_UVW1_minus_Vpred": float(np.percentile(vals, 84)),
+            "sample_std": float(np.std(vals, ddof=1)) if len(vals) > 1 else math.nan,
+        })
+        print(f"[PLOTS][UVW1-VPRED] {fam}: N={len(vals)}, weighted mean={mean_col:.3f} mag")
 
-        yy = xx + mean_col
-        ax.plot(
-            xx,
-            yy,
-            linestyle="--",
-            linewidth=1.4,
-            color=family_colors[fam],
-            label=rf"{fam}: $\langle \mathrm{{UVW1}}-V_{{\rm pred}}\rangle = {mean_col:.3f}$",
-        )
-    # ------------------------------------------------------------
-    # Labels and save
-    # ------------------------------------------------------------
+    summary_path = output_dir / "extended_group_colour_summary.csv"
+    with summary_path.open("w", newline="", encoding="utf-8") as f:
+        fieldnames = ["group", "classes", "N", "weighted_mean_UVW1_minus_Vpred",
+                      "weighted_mean_err_phot", "median_UVW1_minus_Vpred",
+                      "p16_UVW1_minus_Vpred", "p84_UVW1_minus_Vpred", "sample_std"]
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(extended_summary)
+    print(f"[PLOTS][UVW1-VPRED] Saved group statistics: {summary_path}")
+
     ax.set_xlabel(r"$V_{\rm pred}$")
     ax.set_ylabel(r"$m_{\rm UVW1,AB}$")
-    ax.set_title(r"Measured UVW1 magnitude versus predicted $V$")
-    ax.legend(fontsize="small", ncol=2)
+    # ax.set_title(r"Measured UVW1 magnitude versus predicted $V$")
+    # ax.legend(fontsize="small", ncol=2)
+    # Left column: measured objects by extended taxonomic group.
+    # Right column: weighted-mean colour reference lines.
+    handles, labels = ax.get_legend_handles_labels()
 
+    point_items = []
+    line_items = []
+
+    for fam in ("C-", "M", "S-"):
+        for handle, label in zip(handles, labels):
+            if label.startswith(f"{fam} (N="):
+                point_items.append((handle, label))
+            elif label.startswith(f"{fam}:"):
+                line_items.append((handle, label))
+
+    ordered = point_items + line_items
+
+    ax.legend(
+        [handle for handle, _ in ordered],
+        [label for _, label in ordered],
+        fontsize="small",
+        ncol=2,
+        columnspacing=1.5,
+    )
+    
+    
+    
+    
+    
     fig.tight_layout()
-    fig.savefig(png_path, dpi=200)
-    fig.savefig(pdf_path)
-    plt.close(fig)
+    _save_plot_pair(fig, output_dir, "uvw1_vs_vpred_taxonomy")
 
-    print(f"[PLOTS] Saved: {png_path}")
-    print(f"[PLOTS] Saved: {pdf_path}")
-    for fam, mean_col in line_info:
-        print(f"[PLOTS][UVW1-VPRED] {fam}: mean colour = {mean_col:.3f} mag")
+
+def _plot_taxonomy_class(row: dict[str, Any]) -> str:
+    """Individual Max class for physical-diagnostic plots; missing labels -> UNK."""
+    return str(row.get("taxonomy_class") or "").strip() or "UNK"
+
+
+def _plot_taxonomy_class_order(rows: list[dict[str, Any]]) -> list[str]:
+    """Use Max's requested class order; retain unexpected classes visibly."""
+    present = {_plot_taxonomy_class(row) for row in rows}
+    known = [cls for cls in GROUP_ORDER_MAX if cls in present]
+    additional = sorted(present - set(GROUP_ORDER_MAX) - {"UNK"})
+    if additional:
+        print(f"[PLOTS][REFLECTANCE][WARNING] Additional taxonomic classes: {additional}")
+    return known + additional + (["UNK"] if "UNK" in present else [])
 
 
 def plot_reflectance_vs_pv(
@@ -2197,75 +2180,35 @@ def plot_reflectance_vs_pv(
         print("[PLOTS][REFLECTANCE] No valid pV--reflectance pairs; plot skipped.")
         return
 
-    family_colors = {
-        "C": "tab:blue",
-        "S": "tab:orange",
-        "X": "tab:green",
-        "B": "tab:purple",
-        "D": "tab:red",
-        "V": "tab:brown",
-        "L": "tab:pink",
-        "K": "tab:olive",
-        "OTHER": "0.45",
-        "UNK": "0.65",
-    }
-
-    order = [
-        "C", "S", "X", "D", "V", "B", "A", "L", "K", "Q",
-        "OTHER", "UNK",
-    ]
-
-    families_present = [
-        fam for fam in order
-        if any(r.get("taxonomy_family") == fam for r in rows)
-    ]
+    # All physical-diagnostic figures use individual Max class labels.
+    # Formal groups remain available separately for Spearman statistics.
+    classes_present = _plot_taxonomy_class_order(rows)
 
     fig, ax = plt.subplots(figsize=(6.4, 4.8))
 
-    for fam in families_present:
-        fam_rows = [
-            r for r in rows
-            if r.get("taxonomy_family") == fam
-        ]
-
-        if not fam_rows:
+    for cls in classes_present:
+        cls_rows = [r for r in rows if _plot_taxonomy_class(r) == cls]
+        if not cls_rows:
             continue
 
-        x = np.array(
-            [float(r["pv"]) for r in fam_rows],
-            dtype=float,
-        )
-        y = np.array(
-            [float(r["reflectance_uv_v"]) for r in fam_rows],
-            dtype=float,
-        )
-        ye = np.array(
-            [
-                float(r.get("reflectance_err_phot") or 0.0)
-                for r in fam_rows
-            ],
-            dtype=float,
-        )
+        x = np.array([float(r["pv"]) for r in cls_rows], dtype=float)
+        y = np.array([float(r["reflectance_uv_v"]) for r in cls_rows], dtype=float)
+        ye = np.array([
+            float(r.get("reflectance_err_phot") or 0.0)
+            for r in cls_rows
+        ], dtype=float)
 
-        kwargs = dict(
-            fmt="o",
+        ax.errorbar(
+            x, y,
+            yerr=ye if np.any(ye > 0) else None,
+            fmt=CLASS_PLOT_MARKERS.get(cls, "x"),
+            color=CLASS_PLOT_COLORS.get(cls, "0.65"),
             markersize=5,
             capsize=2,
             elinewidth=0.8,
             linewidth=0.8,
             alpha=0.85,
-            label=fam,
-        )
-
-        colour = family_colors.get(fam)
-        if colour is not None:
-            kwargs["color"] = colour
-
-        ax.errorbar(
-            x,
-            y,
-            yerr=ye if np.any(ye > 0) else None,
-            **kwargs,
+            label=cls,
         )
 
     # Solar-coloured reference
@@ -2335,7 +2278,7 @@ def plot_reflectance_vs_pv(
         ]
         _report_spearman("excluding Pluto", rows_no_pluto)
 
-        for fam in ("C", "S", "X"):
+        for fam in ("C", "M", "S"):
             fam_rows = [
                 r for r in rows
                 if r.get("taxonomy_family") == fam
@@ -2566,7 +2509,12 @@ def export_reflectance_products(
         "target_name",
         "rocks_number",
         "taxonomy_class",
+        "taxonomy_complex",
+        "taxonomy_group",
+        "taxonomy_colour_plot_group",
         "taxonomy_family",
+        "taxonomy_source",
+        "taxonomy_complex_csv_raw",
         "n_frames",
         "uvw1_minus_vpred",
         "uvw1_minus_vpred_err_phot",
@@ -2596,11 +2544,21 @@ def export_reflectance_products(
         object_rows=object_rows,
     )
 
-    order = ["C", "S", "X", "D", "V", "B", "A", "L", "K", "Q", "OTHER", "UNK"]
-    families_present = [
-        fam for fam in order
-        if any(r.get("taxonomy_family") == fam for r in object_rows)
+    # Formal taxonomy groups remain in the object catalogue for statistics;
+    # individual classes are shown consistently in all physical figures.
+
+    # Reflectance vs taxonomy uses individual Max classes, as do all
+    # reflectance--physical-property plots. C-/S- bins apply only to colours.
+    reflectance_classes = [
+        cls for cls in GROUP_ORDER_MAX
+        if any(r.get("taxonomy_class") == cls for r in object_rows)
     ]
+    unknown_taxonomy = [
+        r.get("target_name") for r in object_rows
+        if r.get("taxonomy_class") not in GROUP_ORDER_MAX
+    ]
+    if unknown_taxonomy:
+        print(f"[PLOTS][REFLECTANCE][TAXONOMY] Unclassified/other not shown on class x-axis: {unknown_taxonomy}")
 
     # # ------------------------------------------------------------
     # # 1) Taxonomy -- R: object points + median and P16/P84
@@ -2627,7 +2585,7 @@ def export_reflectance_products(
     #         xx,
     #         rvals,
     #         yerr=rerrs if np.any(rerrs > 0) else None,
-    #         fmt="o",
+    #         fmt=GROUP_MARKERS.get(fam, "o"),
     #         markersize=4,
     #         capsize=2,
     #         elinewidth=0.8,
@@ -2661,30 +2619,19 @@ def export_reflectance_products(
     # 1) Taxonomy -- R: object points + median and P16/P84
     # ------------------------------------------------------------
 
-    family_colors = {
-        "C": "tab:blue",
-        "S": "tab:orange",
-        "X": "tab:green",
-        "D": "tab:red",
-        "V": "tab:brown",
-        "B": "tab:purple",
-        "L": "tab:pink",
-        "K": "tab:olive",
-        "OTHER": "0.45",
-        "UNK": "0.65",
-    }
+    class_colors = CLASS_PLOT_COLORS
 
-    fig, ax = plt.subplots(figsize=(7.1, 4.8))
+    fig, ax = plt.subplots(figsize=(8.0, 4.8))
 
-    for xpos, fam in enumerate(families_present):
+    for xpos, cls in enumerate(reflectance_classes):
         rows = [
             r for r in object_rows
-            if r.get("taxonomy_family") == fam
+            if r.get("taxonomy_class") == cls
         ]
         if not rows:
             continue
 
-        color = family_colors.get(fam, "0.5")
+        color = class_colors.get(cls, "0.5")
 
         n = len(rows)
 
@@ -2713,7 +2660,7 @@ def export_reflectance_products(
             xx,
             rvals,
             yerr=rerrs if np.any(rerrs > 0) else None,
-            fmt="o",
+            fmt=CLASS_PLOT_MARKERS.get(cls, "o"),
             markersize=4,
             capsize=2,
             elinewidth=0.8,
@@ -2771,12 +2718,11 @@ def export_reflectance_products(
     )
 
     ax.set_xticks(
-        range(len(families_present)),
-        families_present,
+        range(len(reflectance_classes)),
+        reflectance_classes,
     )
 
     ax.set_ylabel(r"$R_{\rm UVW1}/R_V$")
-    ax.set_xlabel("Taxonomic family")
 
     # ax.set_title(
     #     "Solar-normalised UVW1 reflectance by taxonomic family"
@@ -2797,8 +2743,8 @@ def export_reflectance_products(
     ]
     if pv_rows:
         fig, ax = plt.subplots(figsize=(6.2, 5.0))
-        for fam in families_present:
-            rows = [r for r in pv_rows if r.get("taxonomy_family") == fam]
+        for cls in _plot_taxonomy_class_order(pv_rows):
+            rows = [r for r in pv_rows if _plot_taxonomy_class(r) == cls]
             if not rows:
                 continue
             x = np.array([float(r["pv"]) for r in rows])
@@ -2807,13 +2753,14 @@ def export_reflectance_products(
             ax.errorbar(
                 x, y,
                 yerr=ye if np.any(ye > 0) else None,
-                fmt="o",
+                fmt=CLASS_PLOT_MARKERS.get(cls, "x"),
+                color=CLASS_PLOT_COLORS.get(cls, "0.65"),
                 markersize=4,
                 capsize=2,
                 elinewidth=0.8,
                 linewidth=0.8,
                 alpha=0.85,
-                label=fam,
+                label=cls,
             )
         maxv = max(max(float(r["pv"]), float(r["puvw1_proxy"])) for r in pv_rows)
         lim = maxv * 1.08
@@ -2843,8 +2790,8 @@ def export_reflectance_products(
     ]
     if d_rows:
         fig, ax = plt.subplots(figsize=(6.4, 4.8))
-        for fam in families_present:
-            rows = [r for r in d_rows if r.get("taxonomy_family") == fam]
+        for cls in _plot_taxonomy_class_order(d_rows):
+            rows = [r for r in d_rows if _plot_taxonomy_class(r) == cls]
             if not rows:
                 continue
             x = np.array([float(r["diameter_km"]) for r in rows])
@@ -2853,13 +2800,14 @@ def export_reflectance_products(
             ax.errorbar(
                 x, y,
                 yerr=ye if np.any(ye > 0) else None,
-                fmt="o",
+                fmt=CLASS_PLOT_MARKERS.get(cls, "x"),
+                color=CLASS_PLOT_COLORS.get(cls, "0.65"),
                 markersize=4,
                 capsize=2,
                 elinewidth=0.8,
                 linewidth=0.8,
                 alpha=0.85,
-                label=fam,
+                label=cls,
             )
         ax.axhline(1.0, linestyle="--", linewidth=1.0)
         ax.set_xscale("log")
@@ -2879,12 +2827,9 @@ def export_reflectance_products(
     ]
     if sn_rows:
         fig, ax = plt.subplots(figsize=(6.4, 4.8))
-        frame_families = [
-            fam for fam in order
-            if any(r.get("taxonomy_family") == fam for r in sn_rows)
-        ]
-        for fam in frame_families:
-            rows = [r for r in sn_rows if r.get("taxonomy_family") == fam]
+        frame_classes = _plot_taxonomy_class_order(sn_rows)
+        for cls in frame_classes:
+            rows = [r for r in sn_rows if _plot_taxonomy_class(r) == cls]
             if not rows:
                 continue
             x = np.array([float(r["snr_raw"]) for r in rows])
@@ -2893,13 +2838,14 @@ def export_reflectance_products(
             ax.errorbar(
                 x, y,
                 yerr=ye if np.any(ye > 0) else None,
-                fmt="o",
+                fmt=CLASS_PLOT_MARKERS.get(cls, "x"),
+                color=CLASS_PLOT_COLORS.get(cls, "0.65"),
                 markersize=4,
                 capsize=2,
                 elinewidth=0.8,
                 linewidth=0.8,
                 alpha=0.75,
-                label=fam,
+                label=cls,
             )
         ax.axhline(1.0, linestyle="--", linewidth=1.0)
         ax.set_xscale("log")
@@ -3530,6 +3476,442 @@ def export_quasi_simultaneous_multiband_from_config(
     return out_csv, out_tex
 
 
+def export_quasi_simultaneous_timing_from_config(
+    config: ConfigParser,
+    default_l_csv: Path,
+    default_output_dir: Path,
+) -> Optional[tuple[Path, Path]]:
+    """
+    Characterize the temporal separation between valid
+    UVW1 and optical measurements within the same OBSID.
+
+    Photometry is taken from the configured science CSVs.
+    Timing information is retrieved independently from
+    the corresponding timestamp-enriched CSVs.
+
+    The original multiband magnitude table is unchanged.
+    """
+
+    if not config.getboolean(
+        "PLOTS", "MULTIBAND_TIMING_ENABLED", fallback=False
+    ):
+        return None
+
+    output_dir = Path(default_output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    science_paths = {
+        "L": Path(default_l_csv).expanduser()
+    }
+
+    for filt in ("U", "B", "V"):
+        raw = config.get(
+            "PLOTS", f"MULTIBAND_{filt}", fallback=""
+        ).strip()
+
+        if raw:
+            science_paths[filt] = Path(raw).expanduser()
+
+    def frame_key(row):
+        return (
+            _rocks_lookup_key(
+                _normalize_name(
+                    str(
+                        row.get("target_name")
+                        or row.get("sso_name")
+                        or ""
+                    ).strip()
+                )
+            ),
+            str(row.get("observation_id") or "").strip(),
+            str(row.get("fits_name") or "").strip(),
+        )
+
+    def read_rows(path):
+        with path.open(
+            "r", newline="", encoding="utf-8-sig"
+        ) as f:
+            return list(
+                csv.DictReader(_iter_noncomment_lines(f))
+            )
+
+    def read_timing_index(path):
+        index = {}
+
+        for row in read_rows(path):
+            key = frame_key(row)
+
+            start = row.get("start_time_utc")
+            end = row.get("end_time_utc")
+
+            if not all(key) or not start or not end:
+                continue
+
+            if str(row.get("timing_status", "")).startswith(
+                "ERROR"
+            ):
+                continue
+
+            t0 = Time(start, scale="utc")
+            t1 = Time(end, scale="utc")
+
+            if t1 <= t0:
+                continue
+
+            timing = {
+                "start": t0,
+                "end": t1,
+                "mid": t0 + (t1 - t0) / 2,
+            }
+
+            if key in index:
+                previous = index[key]
+
+                if (
+                    abs(
+                        (previous["start"] - t0).to_value(u.s)
+                    ) > 0.01
+                    or abs(
+                        (previous["end"] - t1).to_value(u.s)
+                    ) > 0.01
+                ):
+                    raise ValueError(
+                        f"Conflicting FITS timestamps: {key}"
+                    )
+
+            index[key] = timing
+
+        return index
+
+    def read_science_frames(path, expected_filter, timing):
+        grouped = {}
+        seen = set()
+
+        for row in read_rows(path):
+
+            filt = _normalize_filter_code(row.get("filter"))
+
+            if filt and filt != expected_filter:
+                continue
+
+            mag = _finite_float(row.get("mag_ab"))
+            err = _finite_float(row.get("mag_err"))
+
+            if mag is None:
+                continue
+
+            key = frame_key(row)
+
+            if not all(key):
+                continue
+
+            if key in seen:
+                raise ValueError(
+                    f"Duplicated active photometry: {key}"
+                )
+
+            seen.add(key)
+
+            rate = _finite_float(row.get("count_rate"))
+            rate_err = _finite_float(
+                row.get("count_rate_err")
+            )
+
+            snr = (
+                rate / rate_err
+                if rate is not None
+                and rate_err is not None
+                and rate_err > 0
+                else None
+            )
+
+            frame = {
+                "target_name": row.get("target_name")
+                    or row.get("sso_name"),
+                "fits_name": key[2],
+                "mag": mag,
+                "err": err,
+                "snr_raw": snr,
+                "timing": timing.get(key),
+            }
+
+            grouped.setdefault(key[:2], []).append(frame)
+
+        return grouped
+
+    frames_by_filter = {}
+
+    for filt, science_path in science_paths.items():
+
+        timing_raw = config.get(
+            "PLOTS",
+            f"MULTIBAND_TIMING_{filt}",
+            fallback="",
+        ).strip()
+
+        if not timing_raw:
+            raise ValueError(
+                f"MULTIBAND_TIMING_{filt} not configured"
+            )
+
+        timing_path = Path(timing_raw).expanduser()
+        timing = read_timing_index(timing_path)
+
+        frames_by_filter[filt] = read_science_frames(
+            science_path, filt, timing
+        )
+
+    def contributing_frames(frames):
+        # Same weighting eligibility as _mean_measurement().
+        weighted = [
+            r for r in frames
+            if r["err"] is not None and r["err"] > 0
+        ]
+        return weighted or frames
+
+    def temporal_summary(frames):
+
+        frames = contributing_frames(frames)
+
+        if any(r["timing"] is None for r in frames):
+            raise ValueError(
+                "Missing timestamps in contributing frames"
+            )
+
+        starts = [r["timing"]["start"] for r in frames]
+        ends = [r["timing"]["end"] for r in frames]
+        mids = [r["timing"]["mid"] for r in frames]
+
+        weights = np.array([
+            1.0 / r["err"]**2
+            if r["err"] is not None and r["err"] > 0
+            else 1.0
+            for r in frames
+        ])
+
+        reference = min(starts)
+
+        offsets = np.array([
+            (mid - reference).to_value(u.s)
+            for mid in mids
+        ])
+
+        weighted_mid = reference + (
+            np.average(offsets, weights=weights) * u.s
+        )
+
+        return {
+            "start": min(starts),
+            "end": max(ends),
+            "weighted_mid": weighted_mid,
+            "span_min": (
+                max(ends) - min(starts)
+            ).to_value(u.min),
+        }
+
+    def pair_timing(uv, optical):
+
+        a = uv["timing"]
+        b = optical["timing"]
+
+        delta_mid = abs(
+            (a["mid"] - b["mid"]).to_value(u.min)
+        )
+
+        gap = max(
+            0.0,
+            (b["start"] - a["end"]).to_value(u.min),
+            (a["start"] - b["end"]).to_value(u.min),
+        )
+
+        return delta_mid, gap
+
+    output_rows = []
+
+    for key, uv_frames in sorted(
+        frames_by_filter["L"].items()
+    ):
+
+        for filt in ("U", "B", "V"):
+
+            optical_frames = frames_by_filter.get(
+                filt, {}
+            ).get(key)
+
+            if not optical_frames:
+                continue
+
+            uv_frames_used = contributing_frames(uv_frames)
+            opt_frames_used = contributing_frames(
+                optical_frames
+            )
+
+            if any(
+                r["timing"] is None
+                for r in uv_frames_used + opt_frames_used
+            ):
+                print(
+                    f"[PLOTS][TIMING][WARN] "
+                    f"Missing timestamps: {key}, {filt}"
+                )
+                continue
+
+            candidates = []
+
+            for uv in uv_frames_used:
+                for opt in opt_frames_used:
+
+                    delta, gap = pair_timing(uv, opt)
+
+                    candidates.append(
+                        (delta, gap, uv, opt)
+                    )
+
+            delta, gap, uv, opt = min(
+                candidates,
+                key=lambda p: (p[0], p[1])
+            )
+
+            uv_summary = temporal_summary(uv_frames_used)
+            opt_summary = temporal_summary(opt_frames_used)
+
+            aggregate_delta = abs(
+                (
+                    uv_summary["weighted_mid"]
+                    - opt_summary["weighted_mid"]
+                ).to_value(u.min)
+            )
+
+            colour_err = (
+                math.hypot(uv["err"], opt["err"])
+                if uv["err"] is not None
+                and opt["err"] is not None
+                and uv["err"] > 0
+                and opt["err"] > 0
+                else None
+            )
+
+            output_rows.append({
+                "target_name": uv["target_name"],
+                "observation_id": key[1],
+                "optical_filter": filt,
+
+                "uvw1_fits": uv["fits_name"],
+                "optical_fits": opt["fits_name"],
+
+                "uvw1_mag_ab": uv["mag"],
+                "optical_mag_ab": opt["mag"],
+                "colour_ab": uv["mag"] - opt["mag"],
+                "colour_err": colour_err,
+
+                "uvw1_snr_raw": uv["snr_raw"],
+                "optical_snr_raw": opt["snr_raw"],
+
+                "uvw1_start_utc": uv["timing"]["start"].isot,
+                "uvw1_end_utc": uv["timing"]["end"].isot,
+
+                "optical_start_utc": (
+                    opt["timing"]["start"].isot
+                ),
+                "optical_end_utc": (
+                    opt["timing"]["end"].isot
+                ),
+
+                "delta_mid_min": delta,
+                "gap_min": gap,
+
+                "minimum_gap_all_pairs_min": min(
+                    p[1] for p in candidates
+                ),
+
+                "n_uvw1": len(uv_frames_used),
+                "n_optical": len(opt_frames_used),
+
+                "uvw1_span_min": uv_summary["span_min"],
+                "optical_span_min": opt_summary["span_min"],
+
+                "weighted_mid_delta_min": aggregate_delta,
+            })
+
+    if not output_rows:
+        print("[PLOTS][TIMING] No valid multiband pairs.")
+        return None
+
+    output_rows.sort(
+        key=lambda r: (
+            r["target_name"].lower(),
+            r["observation_id"],
+            r["optical_filter"],
+        )
+    )
+
+    out_csv = output_dir / "quasi_simultaneous_timing.csv"
+    out_tex = output_dir / "quasi_simultaneous_timing.tex"
+
+    with out_csv.open(
+        "w", newline="", encoding="utf-8"
+    ) as f:
+        writer = csv.DictWriter(
+            f, fieldnames=list(output_rows[0])
+        )
+        writer.writeheader()
+        writer.writerows(output_rows)
+
+    lines = [
+        r"\begin{table*}[t]",
+        r"\centering",
+        (
+            r"\caption{Temporal separation between UVW1 and "
+            r"optical OM exposures within the same observation. "
+            r"The closest pair is selected according to the "
+            r"separation between exposure midpoints.}"
+        ),
+        r"\label{tab:multiband_timing}",
+        r"\small",
+        r"\begin{tabular}{llcccc}",
+        r"\toprule",
+        (
+            r"Object & OBSID & Filter & "
+            r"$\Delta t_{\rm mid}$ (min) & "
+            r"Gap (min) & "
+            r"$\Delta t_{\rm w}$ (min) \\"
+        ),
+        r"\midrule",
+    ]
+
+    for r in output_rows:
+        lines.append(
+            f"{_latex_escape(r['target_name'])} & "
+            f"{r['observation_id']} & "
+            f"{r['optical_filter']} & "
+            f"{r['delta_mid_min']:.1f} & "
+            f"{r['gap_min']:.1f} & "
+            f"{r['weighted_mid_delta_min']:.1f}"
+            + r" \\"
+        )
+
+    lines.extend([
+        r"\bottomrule",
+        r"\end{tabular}",
+        r"\end{table*}",
+    ])
+
+    out_tex.write_text(
+        "\n".join(lines) + "\n",
+        encoding="utf-8"
+    )
+
+    print(
+        f"[PLOTS][TIMING] Saved {len(output_rows)} "
+        f"filter pairs: {out_csv}"
+    )
+
+    print(f"[PLOTS][TIMING] Saved: {out_tex}")
+
+    return out_csv, out_tex
+
+
+
 def export_l_reference_multifilter_table_from_config(
     config: ConfigParser,
     default_l_csv: Path,
@@ -3743,7 +4125,7 @@ def export_taxonomy_colour_summary_tables(
     output_dir.mkdir(parents=True, exist_ok=True)
     rows: list[dict[str, Any]] = []
 
-    order = ["C", "S", "X", "D", "V", "B", "A", "L", "K", "Q", "OTHER", "UNK"]
+    order = list(GROUP_ORDER)
 
     for fam in order:
         fam_rows = [
