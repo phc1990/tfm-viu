@@ -1,0 +1,2 @@
+target_name,observation_id,frame,fits_name,start_utc,mid_mjd,delta_t_h,exposure_s,count_rate,count_rate_err,delta_count_rate,fractional_delta_rate
+Pobeda,0305540501,OMS009,P0305540501OMS009FSIMAGL000.FTZ,2005-03-08T21:26:24.000,53437.91069444444,0.0,3000.0,0.22621093118420413,0.03201977415565104,0.0,0.0

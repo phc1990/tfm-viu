@@ -1,0 +1,192 @@
+# Region file format: DS9 version 4.1
+global width=2 font='helvetica 10 normal'
+fk5
+line(83.67166,21.98931,83.6738,21.98925) # color=cyan text={Solvejg V=16.762}
+circle(83.67166,21.98931,3") # color=green
+circle(83.6738,21.98925,3") # color=red
+line(83.57697,22.04325,83.59015,22.04293) # color=cyan text={2025 OS195 V=23.289}
+circle(83.57697,22.04325,3") # color=green
+circle(83.59015,22.04293,3") # color=red
+line(83.59947,22.08917,83.60604,22.09236) # color=cyan text={2019 TV58 V=23.155}
+circle(83.59947,22.08917,3") # color=green
+circle(83.60604,22.09236,3") # color=red
+line(83.54597,21.94471,83.55334,21.94444) # color=cyan text={2005 WT118 V=20.432}
+circle(83.54597,21.94471,3") # color=green
+circle(83.55334,21.94444,3") # color=red
+line(83.70656,22.12947,83.7109,22.12884) # color=cyan text={2002 JD102 V=21.550}
+circle(83.70656,22.12947,3") # color=green
+circle(83.7109,22.12884,3") # color=red
+line(83.63528,22.15107,83.64374,22.14971) # color=cyan text={2007 YC67 V=21.910}
+circle(83.63528,22.15107,3") # color=green
+circle(83.64374,22.14971,3") # color=red
+line(83.77738,22.04784,83.78204,22.04615) # color=cyan text={2007 TM155 V=22.112}
+circle(83.77738,22.04784,3") # color=green
+circle(83.78204,22.04615,3") # color=red
+line(83.67322,21.89633,83.67675,21.89784) # color=cyan text={2005 LZ31 V=22.409}
+circle(83.67322,21.89633,3") # color=green
+circle(83.67675,21.89784,3") # color=red
+line(83.74351,22.11615,83.75097,22.11775) # color=cyan text={2016 GG154 V=22.341}
+circle(83.74351,22.11615,3") # color=green
+circle(83.75097,22.11775,3") # color=red
+line(83.65498,22.15525,83.65594,22.15522) # color=cyan text={2014 NO8 V=24.552}
+circle(83.65498,22.15525,3") # color=green
+circle(83.65594,22.15522,3") # color=red
+line(83.79806,22.02107,83.80824,22.01954) # color=cyan text={2007 VK37 V=22.164}
+circle(83.79806,22.02107,3") # color=green
+circle(83.80824,22.01954,3") # color=red
+line(83.78001,21.94576,83.78437,21.94682) # color=cyan text={2020 HM59 V=24.113}
+circle(83.78001,21.94576,3") # color=green
+circle(83.78437,21.94682,3") # color=red
+line(83.53219,22.13942,83.5391,22.13869) # color=cyan text={2015 YC27 V=22.719}
+circle(83.53219,22.13942,3") # color=green
+circle(83.5391,22.13869,3") # color=red
+line(83.51323,21.91903,83.51686,21.9184) # color=cyan text={2026 EL47 V=23.768}
+circle(83.51323,21.91903,3") # color=green
+circle(83.51686,21.9184,3") # color=red
+line(83.46055,22.03273,83.47359,22.02988) # color=cyan text={2015 TG200 V=22.281}
+circle(83.46055,22.03273,3") # color=green
+circle(83.47359,22.02988,3") # color=red
+line(83.51795,21.90229,83.53234,21.90285) # color=cyan text={2000 YC42 V=20.287}
+circle(83.51795,21.90229,3") # color=green
+circle(83.53234,21.90285,3") # color=red
+line(83.52185,21.90699,83.52595,21.90682) # color=cyan text={2003 SP379 V=24.078}
+circle(83.52185,21.90699,3") # color=green
+circle(83.52595,21.90682,3") # color=red
+line(83.46608,22.03789,83.47102,22.0377) # color=cyan text={2021 PO144 V=24.590}
+circle(83.46608,22.03789,3") # color=green
+circle(83.47102,22.0377,3") # color=red
+line(83.78366,21.93018,83.78737,21.92992) # color=cyan text={2025 OB595 V=25.490}
+circle(83.78366,21.93018,3") # color=green
+circle(83.78737,21.92992,3") # color=red
+line(83.61498,22.18595,83.62109,22.18588) # color=cyan text={2014 PH47 V=23.733}
+circle(83.61498,22.18595,3") # color=green
+circle(83.62109,22.18588,3") # color=red
+line(83.53724,22.1577,83.53996,22.15755) # color=cyan text={2010 SA66 V=23.780}
+circle(83.53724,22.1577,3") # color=green
+circle(83.53996,22.15755,3") # color=red
+line(83.45983,21.95996,83.46667,21.95946) # color=cyan text={2002 EZ58 V=21.084}
+circle(83.45983,21.95996,3") # color=green
+circle(83.46667,21.95946,3") # color=red
+line(83.63039,22.20154,83.63396,22.20308) # color=cyan text={2001 NM5 V=21.648}
+circle(83.63039,22.20154,3") # color=green
+circle(83.63396,22.20308,3") # color=red
+line(83.45987,22.11198,83.46733,22.11139) # color=cyan text={2016 EC145 V=23.062}
+circle(83.45987,22.11198,3") # color=green
+circle(83.46733,22.11139,3") # color=red
+line(83.43691,21.9628,83.43979,21.96074) # color=cyan text={2010 MF48 V=21.831}
+circle(83.43691,21.9628,3") # color=green
+circle(83.43979,21.96074,3") # color=red
+line(83.4328,22.09488,83.44116,22.09435) # color=cyan text={2014 QY121 V=23.430}
+circle(83.4328,22.09488,3") # color=green
+circle(83.44116,22.09435,3") # color=red
+line(83.85836,22.02399,83.86399,22.0221) # color=cyan text={2016 FE35 V=23.889}
+circle(83.85836,22.02399,3") # color=green
+circle(83.86399,22.0221,3") # color=red
+line(83.68745,21.82121,83.69252,21.82314) # color=cyan text={2021 TV198 V=22.617}
+circle(83.68745,21.82121,3") # color=green
+circle(83.69252,21.82314,3") # color=red
+line(83.8663,22.06595,83.86955,22.06543) # color=cyan text={2015 RS13 V=23.128}
+circle(83.8663,22.06595,3") # color=green
+circle(83.86955,22.06543,3") # color=red
+line(83.86336,21.9642,83.87026,21.96381) # color=cyan text={2007 TF39 V=22.572}
+circle(83.86336,21.9642,3") # color=green
+circle(83.87026,21.96381,3") # color=red
+line(83.60719,22.24689,83.61215,22.24473) # color=cyan text={2001 TJ113 V=20.770}
+circle(83.60719,22.24689,3") # color=green
+circle(83.61215,22.24473,3") # color=red
+line(83.86137,22.11843,83.86896,22.11473) # color=cyan text={2016 AM62 V=21.831}
+circle(83.86137,22.11843,3") # color=green
+circle(83.86896,22.11473,3") # color=red
+line(83.41058,22.11924,83.41385,22.1192) # color=cyan text={2017 HD18 V=23.237}
+circle(83.41058,22.11924,3") # color=green
+circle(83.41385,22.1192,3") # color=red
+line(83.37836,22.0099,83.38653,22.01383) # color=cyan text={2019 RM61 V=22.966}
+circle(83.37836,22.0099,3") # color=green
+circle(83.38653,22.01383,3") # color=red
+line(83.44473,21.86516,83.45085,21.86527) # color=cyan text={2019 NW119 V=23.439}
+circle(83.44473,21.86516,3") # color=green
+circle(83.45085,21.86527,3") # color=red
+line(83.56543,22.25337,83.57347,22.25234) # color=cyan text={2007 RY23 V=22.597}
+circle(83.56543,22.25337,3") # color=green
+circle(83.57347,22.25234,3") # color=red
+line(83.37665,21.98742,83.38187,21.98676) # color=cyan text={2005 UN136 V=22.450}
+circle(83.37665,21.98742,3") # color=green
+circle(83.38187,21.98676,3") # color=red
+line(83.70587,22.26349,83.705,22.26231) # color=cyan text={2024 CR9 V=25.562}
+circle(83.70587,22.26349,3") # color=green
+circle(83.705,22.26231,3") # color=red
+line(83.86704,21.88498,83.87649,21.88825) # color=cyan text={2005 BL23 V=21.341}
+circle(83.86704,21.88498,3") # color=green
+circle(83.87649,21.88825,3") # color=red
+line(83.67312,21.77109,83.6843,21.77026) # color=cyan text={2015 XG139 V=22.936}
+circle(83.67312,21.77109,3") # color=green
+circle(83.6843,21.77026,3") # color=red
+line(83.66122,21.76871,83.66663,21.7683) # color=cyan text={2005 YE10 V=22.256}
+circle(83.66122,21.76871,3") # color=green
+circle(83.66663,21.7683,3") # color=red
+line(83.69703,21.772,83.7073,21.77189) # color=cyan text={2016 UW114 V=22.606}
+circle(83.69703,21.772,3") # color=green
+circle(83.7073,21.77189,3") # color=red
+line(83.90752,22.09559,83.91127,22.09373) # color=cyan text={2005 BK15 V=21.710}
+circle(83.90752,22.09559,3") # color=green
+circle(83.91127,22.09373,3") # color=red
+line(83.81436,22.22592,83.81542,22.2259) # color=cyan text={2025 OL452 V=24.100}
+circle(83.81436,22.22592,3") # color=green
+circle(83.81542,22.2259,3") # color=red
+line(83.78185,21.79726,83.78422,21.79952) # color=cyan text={2004 PC98 V=21.444}
+circle(83.78185,21.79726,3") # color=green
+circle(83.78422,21.79952,3") # color=red
+line(83.67466,22.28048,83.6791,22.2814) # color=cyan text={2016 TJ168 V=23.142}
+circle(83.67466,22.28048,3") # color=green
+circle(83.6791,22.2814,3") # color=red
+line(83.35143,22.02354,83.36182,22.02318) # color=cyan text={2025 PP177 V=24.473}
+circle(83.35143,22.02354,3") # color=green
+circle(83.36182,22.02318,3") # color=red
+line(83.90817,21.92788,83.91234,21.9275) # color=cyan text={2005 US196 V=21.809}
+circle(83.90817,21.92788,3") # color=green
+circle(83.91234,21.9275,3") # color=red
+line(83.71128,22.28137,83.71905,22.28098) # color=cyan text={2016 UW68 V=22.526}
+circle(83.71128,22.28137,3") # color=green
+circle(83.71905,22.28098,3") # color=red
+line(83.34443,22.06262,83.34922,22.06159) # color=cyan text={2017 FE117 V=23.296}
+circle(83.34443,22.06262,3") # color=green
+circle(83.34922,22.06159,3") # color=red
+line(83.72421,21.75787,83.72891,21.75658) # color=cyan text={2005 LK37 V=21.542}
+circle(83.72421,21.75787,3") # color=green
+circle(83.72891,21.75658,3") # color=red
+line(83.64115,21.742,83.64937,21.74086) # color=cyan text={2018 FJ4 V=24.698}
+circle(83.64115,21.742,3") # color=green
+circle(83.64937,21.74086,3") # color=red
+line(83.67278,22.30487,83.67627,22.30455) # color=cyan text={2006 OP38 V=23.269}
+circle(83.67278,22.30487,3") # color=green
+circle(83.67627,22.30455,3") # color=red
+line(83.94435,22.08574,83.9483,22.08492) # color=cyan text={2026 RZ58 V=23.919}
+circle(83.94435,22.08574,3") # color=green
+circle(83.9483,22.08492,3") # color=red
+line(83.62106,21.73528,83.62478,21.73507) # color=cyan text={2025 OR499 V=24.033}
+circle(83.62106,21.73528,3") # color=green
+circle(83.62478,21.73507,3") # color=red
+line(83.42119,22.24041,83.42789,22.24067) # color=cyan text={2014 QO175 V=24.009}
+circle(83.42119,22.24041,3") # color=green
+circle(83.42789,22.24067,3") # color=red
+line(83.82752,22.26651,83.8421,22.26626) # color=cyan text={2009 BY118 V=22.886}
+circle(83.82752,22.26651,3") # color=green
+circle(83.8421,22.26626,3") # color=red
+line(83.94912,22.11661,83.94999,22.11659) # color=cyan text={2022 ES8 V=23.180}
+circle(83.94912,22.11661,3") # color=green
+circle(83.94999,22.11659,3") # color=red
+line(83.91501,22.18395,83.91776,22.18622) # color=cyan text={2014 OB108 V=21.903}
+circle(83.91501,22.18395,3") # color=green
+circle(83.91776,22.18622,3") # color=red
+line(83.44214,22.26647,83.44694,22.26501) # color=cyan text={2002 EY170 V=22.368}
+circle(83.44214,22.26647,3") # color=green
+circle(83.44694,22.26501,3") # color=red
+line(83.69329,22.33408,83.69913,22.33213) # color=cyan text={2025 NZ489 V=24.819}
+circle(83.69329,22.33408,3") # color=green
+circle(83.69913,22.33213,3") # color=red
+line(84.22653,21.74827,84.228,21.74765) # color=cyan text={2025 ON26 V=24.561}
+circle(84.22653,21.74827,3") # color=green
+circle(84.228,21.74765,3") # color=red
+line(119.71554,19.58508,119.70978,19.58516) # color=cyan text={2016 UT238 V=22.949}
+circle(119.71554,19.58508,3") # color=green
+circle(119.70978,19.58516,3") # color=red

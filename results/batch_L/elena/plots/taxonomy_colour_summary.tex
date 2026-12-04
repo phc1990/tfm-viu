@@ -1,18 +1,26 @@
 \begin{table}[t]
 \centering
 \small
-\caption{Object-level UVW1--$V_{\rm pred}$ colours by taxonomic group. The quoted colour is the inverse-variance weighted mean of the individual object-level colours, using the UVW1 photometric uncertainties. $s_{\rm obs}$ is the unweighted sample standard deviation of the individual object-level colours within each group and therefore describes the observed object-to-object scatter, rather than an intrinsic-scatter estimate.}
+\setlength{\tabcolsep}{2.5pt}
+\renewcommand{\arraystretch}{1.15}
+\caption{Object-level colours, $\mathcal{C}=\mathrm{UVW1}-V_{\rm pred}$, for the taxonomic groups and the extended comparison groups adopted in the colour--magnitude diagram. Numbers in parentheses indicate the number of objects of each individual taxonomic class. $\langle\mathcal{C}\rangle_{\rm w}$ is the inverse-variance weighted mean colour, quoted with its formal uncertainty. $s_{\rm obs}$ is the unweighted sample standard deviation, representing the observed object-to-object scatter rather than an intrinsic-scatter estimate. All colours and uncertainties are expressed in magnitudes. The extended groups reuse objects from the first block and are not independent samples. UNK denotes unclassified objects.}
 \label{tab:taxonomy_colour_summary}
-\begin{tabular}{@{}l@{\hspace{1.2em}}c@{\hspace{2.4em}}r@{\hspace{1.8em}}r@{}}
+\begin{tabular}{@{}llcrr@{}}
 \hline
-Tax. & $N$ & $\langle {\rm UVW1}-V_{\rm pred}\rangle$ & $s_{\rm obs}$ \\
+Group & {\footnotesize Classes ($N$)} & $N$ & $\langle\mathcal{C}\rangle_{\rm w}$ & $s_{\rm obs}$ \\
 \hline
-C & 14 & $3.126 \pm 0.022$ & 0.301 \\
-M & 7 & $3.433 \pm 0.023$ & 0.362 \\
-S & 6 & $3.208 \pm 0.030$ & 0.418 \\
-D & 3 & $2.913 \pm 0.054$ & 0.289 \\
-V & 1 & $3.14 \pm 0.30$ & -- \\
-UNK & 2 & $3.384 \pm 0.049$ & 0.338 \\
+\multicolumn{5}{l}{\textit{Taxonomic groups}} \\[2pt]
+C & {\footnotesize \shortstack[l]{B(3), C(5),\\ Ch(1), P(5)}} & 14 & $3.058 \pm 0.022$ & 0.227 \\
+M & {\footnotesize K(2), L(1), M(4)} & 7 & $3.398 \pm 0.022$ & 0.298 \\
+S & {\footnotesize S(7)} & 7 & $3.384 \pm 0.024$ & 0.552 \\
+D & {\footnotesize D(3)} & 3 & $2.922 \pm 0.055$ & 0.402 \\
+V & {\footnotesize V(1)} & 1 & $3.17 \pm 0.31$ & -- \\
+UNK & -- & 2 & $3.3631 \pm 0.0094$ & 0.348 \\
+\hline
+\multicolumn{5}{l}{\textit{Complex-based groups}} \\[2pt]
+C- & {\footnotesize \shortstack[l]{B(3), C(5),\\ Ch(1), D(3), P(5)}} & 17 & $3.040 \pm 0.020$ & 0.249 \\
+M- & {\footnotesize K(2), L(1), M(4)} & 7 & $3.398 \pm 0.022$ & 0.298 \\
+S- & {\footnotesize S(7), V(1)} & 8 & $3.383 \pm 0.024$ & 0.526 \\
 \hline
 \end{tabular}
 \end{table}

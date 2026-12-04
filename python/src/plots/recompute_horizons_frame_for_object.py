@@ -490,15 +490,81 @@ def select_rows(
 # -----------------------------
 # SkyBoT candidate helpers
 # -----------------------------
-def query_skybot_table(epoch: Time, center: SkyCoord, radius: u.Quantity, *, location: str, label: str):
-    log(
-        f"[SKYBOT] Query {label} at {epoch.isot} from {location} "
-        f"center=({center.ra.deg:.8f},{center.dec.deg:.8f}) radius={radius.to(u.arcmin).value:.2f} arcmin"
-    )
-    tab = Skybot.cone_search(center, radius, epoch, location=location, cache=False)
-    log(f"[SKYBOT] rows: {len(tab)}")
-    return tab
+# def query_skybot_table(epoch: Time, center: SkyCoord, radius: u.Quantity, *, location: str, label: str):
+#     log(
+#         f"[SKYBOT] Query {label} at {epoch.isot} from {location} "
+#         f"center=({center.ra.deg:.8f},{center.dec.deg:.8f}) radius={radius.to(u.arcmin).value:.2f} arcmin"
+#     )
+#     tab = Skybot.cone_search(center, radius, epoch, location=location, cache=False)
+#     log(f"[SKYBOT] rows: {len(tab)}")
+#     return tab
 
+
+def query_skybot_table(
+    epoch: Time,
+    center: SkyCoord,
+    radius: u.Quantity,
+    *,
+    location: str,
+    label: str,
+):
+    log(
+        f"[SKYBOT] Query {label} at {epoch.isot} "
+        f"from {location} "
+        f"center=({center.ra.deg:.8f},"
+        f"{center.dec.deg:.8f}) "
+        f"radius={radius.to(u.arcmin).value:.2f} arcmin"
+    )
+
+    for attempt in range(1, 4):
+        try:
+            tab = Skybot.cone_search(
+                center,
+                radius,
+                epoch,
+                location=location,
+                cache=False,
+            )
+            log(f"[SKYBOT] rows: {len(tab)}")
+            return tab
+
+        except ValueError as exc:
+            if "No table found" not in str(exc):
+                raise
+
+            log(
+                f"[SKYBOT][WARN] Attempt {attempt}/3: "
+                f"{exc}"
+            )
+
+            if attempt < 3:
+                time.sleep(3 * attempt)
+
+    # All attempts failed: inspect the server's raw response.
+    try:
+        raw = Skybot.cone_search(
+            center,
+            radius,
+            epoch,
+            location=location,
+            cache=False,
+            get_raw_response=True,
+        )
+
+        log("[SKYBOT][RAW RESPONSE]")
+        log(str(raw)[:2500])
+
+    except Exception as exc:
+        log(
+            f"[SKYBOT][RAW ERROR] "
+            f"{type(exc).__name__}: {exc}"
+        )
+
+    raise RuntimeError(
+        f"SkyBoT returned no parseable VOTable "
+        f"for {label} at {epoch.isot}. "
+        f"Check the raw response above."
+    )
 
 def rows_by_skybot_name(tab) -> dict[str, object]:
     out = {}

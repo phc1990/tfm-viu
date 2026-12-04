@@ -2027,6 +2027,120 @@ def action_plots(config: ConfigParser) -> Path:
 
     # return out_png
 
+# def export_uvw1_vs_vpred_taxonomy_plot(
+#     output_dir: Path,
+#     xs: list[float],
+#     ys: list[float],
+#     yerrs: list[Optional[float]],
+#     buckets: list[str],
+#     object_rows: list[dict[str, Any]],
+# ) -> None:
+#     """UVW1 vs Vpred with inverse-variance weighted C-/M/S- colour lines.
+
+#     For this plot ONLY, C-={B,C,Ch,P,D}, M={K,L,M}, S-={S,V}.
+#     These are extended comparison groups, not the formal Mahlke complexes.
+#     Each object has one colour, irrespective of number of UVW1 frames.
+#     """
+#     output_dir.mkdir(parents=True, exist_ok=True)
+#     fig, ax = plt.subplots(figsize=(7.2, 5.6))
+#     xx = np.linspace(float(np.nanmin(xs)), float(np.nanmax(xs)), 200)
+
+#     extended_summary = []
+#     for fam in COLOUR_PLOT_ORDER:
+#         indices = [i for i, bucket in enumerate(buckets) if bucket == fam]
+#         if not indices:
+#             continue
+#         col = COLOUR_PLOT_COLORS[fam]
+#         xb = [xs[i] for i in indices]
+#         yb = [ys[i] for i in indices]
+#         yeb = [0.0 if yerrs[i] is None else float(yerrs[i]) for i in indices]
+#         ax.errorbar(
+#             xb, yb, yerr=yeb if any(v > 0 for v in yeb) else None,
+#             fmt=COLOUR_PLOT_MARKERS[fam], color=col, ecolor=col,
+#             markersize=5, elinewidth=0.8, linewidth=0.8, capsize=2,
+#             alpha=0.6 if fam == "UNK" else 0.9,
+#             label="_nolegend_" if fam == "UNK" else f"{fam} (N={len(indices)})",
+#         )
+
+#         if fam == "UNK":
+#             continue
+#         fam_rows = [
+#             row for row in object_rows
+#             if row.get("taxonomy_colour_plot_group") == fam
+#             and _finite_float(row.get("uvw1_minus_vpred")) is not None
+#         ]
+#         vals = np.array([float(r["uvw1_minus_vpred"]) for r in fam_rows], dtype=float)
+#         errs = np.array([
+#             float(r["uvw1_minus_vpred_err_phot"])
+#             if _finite_float(r.get("uvw1_minus_vpred_err_phot")) is not None else np.nan
+#             for r in fam_rows
+#         ], dtype=float)
+#         mask = np.isfinite(vals) & np.isfinite(errs) & (errs > 0)
+#         if not mask.any():
+#             raise ValueError(f"No valid photometric errors for weighted {fam} mean")
+#         weights = 1.0 / np.square(errs[mask])
+#         mean_col = float(np.sum(weights * vals[mask]) / np.sum(weights))
+#         # Separate line styles because M and S- have nearly identical means.
+#         line_styles = {"C-": "--", "M": ":", "S-": "-."}
+#         ax.plot(xx, xx + mean_col, linestyle=line_styles[fam], linewidth=1.7, color=col,
+#                 label=rf"{fam}: $\langle\mathrm{{UVW1}}-V_{{\rm pred}}\rangle_w={mean_col:.3f}$")
+#         extended_summary.append({
+#             "group": fam,
+#             "classes": ",".join(sorted({str(r.get("taxonomy_class")) for r in fam_rows})),
+#             "N": len(vals),
+#             "weighted_mean_UVW1_minus_Vpred": mean_col,
+#             "weighted_mean_err_phot": float(1.0 / math.sqrt(np.sum(weights))),
+#             "median_UVW1_minus_Vpred": float(np.median(vals)),
+#             "p16_UVW1_minus_Vpred": float(np.percentile(vals, 16)),
+#             "p84_UVW1_minus_Vpred": float(np.percentile(vals, 84)),
+#             "sample_std": float(np.std(vals, ddof=1)) if len(vals) > 1 else math.nan,
+#         })
+#         print(f"[PLOTS][UVW1-VPRED] {fam}: N={len(vals)}, weighted mean={mean_col:.3f} mag")
+
+#     summary_path = output_dir / "extended_group_colour_summary.csv"
+#     with summary_path.open("w", newline="", encoding="utf-8") as f:
+#         fieldnames = ["group", "classes", "N", "weighted_mean_UVW1_minus_Vpred",
+#                       "weighted_mean_err_phot", "median_UVW1_minus_Vpred",
+#                       "p16_UVW1_minus_Vpred", "p84_UVW1_minus_Vpred", "sample_std"]
+#         writer = csv.DictWriter(f, fieldnames=fieldnames)
+#         writer.writeheader()
+#         writer.writerows(extended_summary)
+#     print(f"[PLOTS][UVW1-VPRED] Saved group statistics: {summary_path}")
+
+#     ax.set_xlabel(r"$V_{\rm pred}$")
+#     ax.set_ylabel(r"$m_{\rm UVW1,AB}$")
+#     # ax.set_title(r"Measured UVW1 magnitude versus predicted $V$")
+#     # ax.legend(fontsize="small", ncol=2)
+#     # Left column: measured objects by extended taxonomic group.
+#     # Right column: weighted-mean colour reference lines.
+#     handles, labels = ax.get_legend_handles_labels()
+
+#     point_items = []
+#     line_items = []
+
+#     for fam in ("C-", "M", "S-"):
+#         for handle, label in zip(handles, labels):
+#             if label.startswith(f"{fam} (N="):
+#                 point_items.append((handle, label))
+#             elif label.startswith(f"{fam}:"):
+#                 line_items.append((handle, label))
+
+#     ordered = point_items + line_items
+
+#     ax.legend(
+#         [handle for handle, _ in ordered],
+#         [label for _, label in ordered],
+#         fontsize="small",
+#         ncol=2,
+#         columnspacing=1.5,
+#     )
+    
+    
+    
+    
+    
+#     fig.tight_layout()
+#     _save_plot_pair(fig, output_dir, "uvw1_vs_vpred_taxonomy")
 def export_uvw1_vs_vpred_taxonomy_plot(
     output_dir: Path,
     xs: list[float],
@@ -2035,113 +2149,323 @@ def export_uvw1_vs_vpred_taxonomy_plot(
     buckets: list[str],
     object_rows: list[dict[str, Any]],
 ) -> None:
-    """UVW1 vs Vpred with inverse-variance weighted C-/M/S- colour lines.
+    """UVW1 vs Vpred with inverse-variance weighted colour lines.
 
-    For this plot ONLY, C-={B,C,Ch,P,D}, M={K,L,M}, S-={S,V}.
-    These are extended comparison groups, not the formal Mahlke complexes.
-    Each object has one colour, irrespective of number of UVW1 frames.
+    Extended taxonomic groups:
+        C- = {B, C, Ch, P, D}
+        M- = {K, L, M}
+        S- = {S, V}
+
+    These are extended comparison groups, not the formal Mahlke
+    complexes. Each object has one colour, irrespective of the
+    number of UVW1 frames.
+
+    The internal identifier "M" is displayed as "M-" in the figure.
     """
+
+    from matplotlib.lines import Line2D
+    from matplotlib.legend_handler import HandlerTuple
+
     output_dir.mkdir(parents=True, exist_ok=True)
+
+    # ----------------------------------------------------------
+    # Figure configuration
+    # ----------------------------------------------------------
     fig, ax = plt.subplots(figsize=(7.2, 5.6))
-    xx = np.linspace(float(np.nanmin(xs)), float(np.nanmax(xs)), 200)
+
+    # Colour palette
+    plot_colors = {
+        "C-": "#0072B2",   # Blue
+        "M":  "#E69F00",   # Orange
+        "S-": "#D55E00",   # Vermillion
+        "UNK": "#7F7F7F",  # Grey
+    }
+
+    # Different symbols for each taxonomic group
+    plot_markers = {
+        "C-": "o",
+        "M":  "s",
+        "S-": "^",
+        "UNK": "x",
+    }
+
+    # Different styles for weighted-mean reference lines
+    line_styles = {
+        "C-": "--",
+        "M":  ":",
+        "S-": "-.",
+    }
+
+    # Display labels, independent of internal identifiers
+    plot_labels = {
+        "C-": "C-",
+        "M":  "M-",
+        "S-": "S-",
+        "UNK": "UNK",
+    }
+
+    xx = np.linspace(
+        float(np.nanmin(xs)),
+        float(np.nanmax(xs)),
+        200,
+    )
 
     extended_summary = []
+
+    # ----------------------------------------------------------
+    # Individual asteroid measurements
+    # ----------------------------------------------------------
     for fam in COLOUR_PLOT_ORDER:
-        indices = [i for i, bucket in enumerate(buckets) if bucket == fam]
+
+        indices = [
+            i for i, bucket in enumerate(buckets)
+            if bucket == fam
+        ]
+
         if not indices:
             continue
-        col = COLOUR_PLOT_COLORS[fam]
+
+        col = plot_colors[fam]
+
         xb = [xs[i] for i in indices]
         yb = [ys[i] for i in indices]
-        yeb = [0.0 if yerrs[i] is None else float(yerrs[i]) for i in indices]
+
+        yeb = [
+            0.0 if yerrs[i] is None else float(yerrs[i])
+            for i in indices
+        ]
+
         ax.errorbar(
-            xb, yb, yerr=yeb if any(v > 0 for v in yeb) else None,
-            fmt=COLOUR_PLOT_MARKERS[fam], color=col, ecolor=col,
-            markersize=5, elinewidth=0.8, linewidth=0.8, capsize=2,
+            xb,
+            yb,
+            yerr=yeb if any(v > 0 for v in yeb) else None,
+            fmt=plot_markers[fam],
+            color=col,
+            ecolor=col,
+            markersize=9,
+            markeredgewidth=1.2,
+            elinewidth=1.3,
+            linewidth=1.3,
+            capsize=3,
+            capthick=1.3,
             alpha=0.6 if fam == "UNK" else 0.9,
-            label="_nolegend_" if fam == "UNK" else f"{fam} (N={len(indices)})",
+            zorder=3,
+            label="_nolegend_",
         )
 
         if fam == "UNK":
             continue
+
+        # ------------------------------------------------------
+        # Inverse-variance weighted mean colour
+        # ------------------------------------------------------
         fam_rows = [
             row for row in object_rows
             if row.get("taxonomy_colour_plot_group") == fam
-            and _finite_float(row.get("uvw1_minus_vpred")) is not None
+            and _finite_float(
+                row.get("uvw1_minus_vpred")
+            ) is not None
         ]
-        vals = np.array([float(r["uvw1_minus_vpred"]) for r in fam_rows], dtype=float)
+
+        vals = np.array(
+            [float(r["uvw1_minus_vpred"]) for r in fam_rows],
+            dtype=float,
+        )
+
         errs = np.array([
             float(r["uvw1_minus_vpred_err_phot"])
-            if _finite_float(r.get("uvw1_minus_vpred_err_phot")) is not None else np.nan
+            if _finite_float(
+                r.get("uvw1_minus_vpred_err_phot")
+            ) is not None else np.nan
             for r in fam_rows
         ], dtype=float)
-        mask = np.isfinite(vals) & np.isfinite(errs) & (errs > 0)
+
+        mask = (
+            np.isfinite(vals)
+            & np.isfinite(errs)
+            & (errs > 0)
+        )
+
         if not mask.any():
-            raise ValueError(f"No valid photometric errors for weighted {fam} mean")
+            raise ValueError(
+                f"No valid photometric errors for weighted {fam} mean"
+            )
+
         weights = 1.0 / np.square(errs[mask])
-        mean_col = float(np.sum(weights * vals[mask]) / np.sum(weights))
-        # Separate line styles because M and S- have nearly identical means.
-        line_styles = {"C-": "--", "M": ":", "S-": "-."}
-        ax.plot(xx, xx + mean_col, linestyle=line_styles[fam], linewidth=1.7, color=col,
-                label=rf"{fam}: $\langle\mathrm{{UVW1}}-V_{{\rm pred}}\rangle_w={mean_col:.3f}$")
+
+        mean_col = float(
+            np.sum(weights * vals[mask]) / np.sum(weights)
+        )
+
+        # ------------------------------------------------------
+        # Unit-slope weighted-mean colour reference line
+        # Numerical values are reported in the table, not legend
+        # ------------------------------------------------------
+        ax.plot(
+            xx,
+            xx + mean_col,
+            linestyle=line_styles[fam],
+            linewidth=2.5,
+            color=col,
+            zorder=2,
+            label="_nolegend_",
+        )
+
         extended_summary.append({
             "group": fam,
-            "classes": ",".join(sorted({str(r.get("taxonomy_class")) for r in fam_rows})),
+            "classes": ",".join(sorted({
+                str(r.get("taxonomy_class"))
+                for r in fam_rows
+            })),
             "N": len(vals),
             "weighted_mean_UVW1_minus_Vpred": mean_col,
-            "weighted_mean_err_phot": float(1.0 / math.sqrt(np.sum(weights))),
+            "weighted_mean_err_phot": float(
+                1.0 / math.sqrt(np.sum(weights))
+            ),
             "median_UVW1_minus_Vpred": float(np.median(vals)),
             "p16_UVW1_minus_Vpred": float(np.percentile(vals, 16)),
             "p84_UVW1_minus_Vpred": float(np.percentile(vals, 84)),
-            "sample_std": float(np.std(vals, ddof=1)) if len(vals) > 1 else math.nan,
+            "sample_std": (
+                float(np.std(vals, ddof=1))
+                if len(vals) > 1 else math.nan
+            ),
         })
-        print(f"[PLOTS][UVW1-VPRED] {fam}: N={len(vals)}, weighted mean={mean_col:.3f} mag")
 
+        print(
+            f"[PLOTS][UVW1-VPRED] {plot_labels[fam]}: "
+            f"N={len(vals)}, weighted mean={mean_col:.3f} mag"
+        )
+
+    # ----------------------------------------------------------
+    # Export extended-group colour statistics
+    # ----------------------------------------------------------
     summary_path = output_dir / "extended_group_colour_summary.csv"
-    with summary_path.open("w", newline="", encoding="utf-8") as f:
-        fieldnames = ["group", "classes", "N", "weighted_mean_UVW1_minus_Vpred",
-                      "weighted_mean_err_phot", "median_UVW1_minus_Vpred",
-                      "p16_UVW1_minus_Vpred", "p84_UVW1_minus_Vpred", "sample_std"]
+
+    with summary_path.open(
+        "w", newline="", encoding="utf-8"
+    ) as f:
+
+        fieldnames = [
+            "group",
+            "classes",
+            "N",
+            "weighted_mean_UVW1_minus_Vpred",
+            "weighted_mean_err_phot",
+            "median_UVW1_minus_Vpred",
+            "p16_UVW1_minus_Vpred",
+            "p84_UVW1_minus_Vpred",
+            "sample_std",
+        ]
+
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(extended_summary)
-    print(f"[PLOTS][UVW1-VPRED] Saved group statistics: {summary_path}")
 
-    ax.set_xlabel(r"$V_{\rm pred}$")
-    ax.set_ylabel(r"$m_{\rm UVW1,AB}$")
-    # ax.set_title(r"Measured UVW1 magnitude versus predicted $V$")
-    # ax.legend(fontsize="small", ncol=2)
-    # Left column: measured objects by extended taxonomic group.
-    # Right column: weighted-mean colour reference lines.
-    handles, labels = ax.get_legend_handles_labels()
+    print(
+        f"[PLOTS][UVW1-VPRED] Saved group statistics: {summary_path}"
+    )
 
-    point_items = []
-    line_items = []
+    # ----------------------------------------------------------
+    # Axis labels and typography
+    # ----------------------------------------------------------
+    ax.set_xlabel(
+        r"$V_{\rm pred}$",
+        fontsize=18,
+    )
+
+    ax.set_ylabel(
+        r"$m_{\rm UVW1,AB}$",
+        fontsize=18,
+    )
+
+    ax.tick_params(
+        axis="both",
+        which="major",
+        labelsize=16,
+        length=6,
+        width=1.2,
+    )
+
+    ax.tick_params(
+        axis="both",
+        which="minor",
+        length=3,
+        width=0.8,
+    )
+
+    for spine in ax.spines.values():
+        spine.set_linewidth(1.2)
+
+    # ----------------------------------------------------------
+    # Compact legend:
+    # marker + reference line + group label + number of objects
+    # ----------------------------------------------------------
+    legend_handles = []
+    legend_labels = []
 
     for fam in ("C-", "M", "S-"):
-        for handle, label in zip(handles, labels):
-            if label.startswith(f"{fam} (N="):
-                point_items.append((handle, label))
-            elif label.startswith(f"{fam}:"):
-                line_items.append((handle, label))
 
-    ordered = point_items + line_items
+        n_objects = sum(
+            bucket == fam for bucket in buckets
+        )
+
+        if n_objects == 0:
+            continue
+
+        # Individual measurement symbol
+        marker_handle = Line2D(
+            [0], [0],
+            marker=plot_markers[fam],
+            color=plot_colors[fam],
+            linestyle="None",
+            markersize=9,
+            markeredgewidth=1.2,
+        )
+
+        # Weighted-mean reference line
+        line_handle = Line2D(
+            [0], [0],
+            color=plot_colors[fam],
+            linestyle=line_styles[fam],
+            linewidth=2.5,
+        )
+
+        # Combine marker and line into a single legend entry
+        legend_handles.append(
+            (marker_handle, line_handle)
+        )
+
+        legend_labels.append(
+            f"{plot_labels[fam]} (N={n_objects})"
+        )
 
     ax.legend(
-        [handle for handle, _ in ordered],
-        [label for _, label in ordered],
-        fontsize="small",
-        ncol=2,
-        columnspacing=1.5,
+        legend_handles,
+        legend_labels,
+        handler_map={
+            tuple: HandlerTuple(ndivide=None, pad=0.4)
+        },
+        fontsize=17,
+        ncol=1,
+        handlelength=3.5,
+        handletextpad=0.7,
+        labelspacing=0.5,
+        borderpad=0.6,
+        frameon=True,
+        framealpha=0.95,
+        loc="best",
     )
-    
-    
-    
-    
-    
-    fig.tight_layout()
-    _save_plot_pair(fig, output_dir, "uvw1_vs_vpred_taxonomy")
 
+    # ----------------------------------------------------------
+    # Save final figure
+    # ----------------------------------------------------------
+    fig.tight_layout()
+
+    _save_plot_pair(
+        fig,
+        output_dir,
+        "uvw1_vs_vpred_taxonomy",
+    )
 
 def _plot_taxonomy_class(row: dict[str, Any]) -> str:
     """Individual Max class for physical-diagnostic plots; missing labels -> UNK."""
@@ -4098,332 +4422,156 @@ def export_photometry_csv_to_latex(
     out_tex.write_text("\n".join(lines), encoding="utf-8")
     print(f"[PLOTS][LATEX] Saved: {out_tex}")
 
-# def export_taxonomy_colour_summary_tables(
-#     output_dir: Path,
-#     xs: list[float],
-#     ys: list[float],
-#     yerrs: list[Optional[float]],
-#     buckets: list[str],
-# ) -> None:
 def export_taxonomy_colour_summary_tables(
     output_dir: Path,
     object_rows: list[dict[str, Any]],
 ) -> None:
-    """
-    Export summary table of UVW1−V colour by taxonomic family.
+    """Export original group CSV and a combined group/extended-group table."""
+    from collections import Counter
 
-    Outputs:
-      - taxonomy_colour_summary.csv
-      - taxonomy_colour_summary.tex
-
-    Notes:
-      - UVW1−V = mag_ab_apcorr - v_mag_1
-      - The weighted mean uses mag_ab_apcorr_err as sigma, since V errors
-        are currently not propagated in the pipeline.
-      - The unweighted std reflects object-to-object scatter.
-    """
     output_dir.mkdir(parents=True, exist_ok=True)
-    rows: list[dict[str, Any]] = []
+    base_rows = []
+    extended_rows = []
+    display_labels = {"C-": "C-", "M": "M-", "S-": "S-"}
 
-    order = list(GROUP_ORDER)
-
-    for fam in order:
-        fam_rows = [
+    def summarize(field, group, level, label):
+        members = [
             r for r in object_rows
-            if r.get("taxonomy_family") == fam
+            if r.get(field) == group
             and _finite_float(r.get("uvw1_minus_vpred")) is not None
         ]
+        if not members:
+            return None
 
-        if not fam_rows:
-            continue
-
-        # One colour per object. Objects with several UVW1 frames have
-        # already been combined upstream into their object-level colour.
-        col_vals = np.array(
-            [
-                float(r["uvw1_minus_vpred"])
-                for r in fam_rows
-            ],
-            dtype=float,
-        )
-
-        err_vals = np.array(
-            [
-                np.nan
-                if _finite_float(r.get("uvw1_minus_vpred_err_phot")) is None
-                else float(r["uvw1_minus_vpred_err_phot"])
-                for r in fam_rows
-            ],
-            dtype=float,
-        )
-
-        n = len(col_vals)
-
-        # Unweighted object-to-object scatter.
-        if n >= 2:
-            std_col = float(np.std(col_vals, ddof=1))
-        else:
-            std_col = math.nan
-
-        # Taxonomic weighted mean from the OBJECT-LEVEL colours.
-        valid_w = np.isfinite(err_vals) & (err_vals > 0)
-
-        if np.any(valid_w):
-            weights = 1.0 / err_vals[valid_w] ** 2
-
-            weighted_mean_col = float(
-                np.sum(weights * col_vals[valid_w]) / np.sum(weights)
+        vals = np.array([float(r["uvw1_minus_vpred"]) for r in members])
+        errors = [_finite_float(r.get("uvw1_minus_vpred_err_phot"))
+                  for r in members]
+        errs = np.array([e if e is not None else np.nan for e in errors])
+        mask = np.isfinite(errs) & (errs > 0)
+        # Avoid reporting a weighted mean for a different N than the table.
+        if not mask.all():
+            raise ValueError(
+                f"Invalid colour uncertainty in {level}/{group}: "
+                f"{int(mask.sum())}/{len(vals)} objects have valid weights"
             )
-
-            weighted_mean_col_err = float(
-                math.sqrt(1.0 / np.sum(weights))
-            )
-        else:
-            weighted_mean_col = float(np.mean(col_vals))
-
-            if n >= 2:
-                weighted_mean_col_err = float(
-                    np.std(col_vals, ddof=1) / math.sqrt(n)
-                )
-            else:
-                weighted_mean_col_err = math.nan
-
-        rows.append(
-            {
-                "family": fam,
-                "N": n,
-                "weighted_mean_UVW1_minus_V": weighted_mean_col,
-                "weighted_mean_UVW1_minus_V_err": weighted_mean_col_err,
-                "std_UVW1_minus_V": std_col,
-            }
+        weights = 1.0 / np.square(errs[mask])
+        counts = Counter(str(r.get("taxonomy_class") or "UNK").strip()
+                         or "UNK" for r in members)
+        classes = ", ".join(
+            f"{cls} ({n})" for cls, n in sorted(counts.items())
         )
-    # rows: list[dict[str, Any]] = []
+        return {
+            "level": level,
+            "family": group,
+            "display_group": label,
+            "classes": classes,
+            "N": len(vals),
+            "weighted_mean_UVW1_minus_V": float(
+                np.sum(weights * vals[mask]) / np.sum(weights)),
+            "weighted_mean_UVW1_minus_V_err": float(
+                math.sqrt(1.0 / np.sum(weights))),
+            "std_UVW1_minus_V": float(np.std(vals, ddof=1))
+                if len(vals) > 1 else math.nan,
+        }
 
-    # order = ["C", "S", "X", "D", "V", "B", "A", "L", "K", "Q", "OTHER", "UNK"]
+    # Original grouping used by the existing summary and physical statistics.
+    for fam in GROUP_ORDER:
+        row = summarize("taxonomy_family", fam, "taxonomic_group", fam)
+        if row is not None:
+            base_rows.append(row)
 
-    # for fam in order:
-    #     idx = [i for i, b in enumerate(buckets) if b == fam]
-    #     if not idx:
-    #         continue
+    # Exactly the grouping field and weights used by Fig. 6.
+    for fam in ("C-", "M", "S-"):
+        row = summarize("taxonomy_colour_plot_group", fam,
+                        "extended_group", display_labels[fam])
+        if row is not None:
+            extended_rows.append(row)
 
-    #     v_vals = np.array([xs[i] for i in idx], dtype=float)
-    #     uv_vals = np.array([ys[i] for i in idx], dtype=float)
-    #     col_vals = uv_vals - v_vals
+    valid_n = sum(_finite_float(r.get("uvw1_minus_vpred")) is not None
+                  for r in object_rows)
+    if sum(r["N"] for r in base_rows) != valid_n:
+        raise ValueError("Taxonomic summary does not cover all valid objects")
+    classified_n = sum(r["N"] for r in base_rows if r["family"] != "UNK")
+    if sum(r["N"] for r in extended_rows) != classified_n:
+        raise ValueError("Extended groups do not cover all classified objects")
 
-    #     err_vals = np.array(
-    #         [
-    #             np.nan if yerrs[i] is None else float(yerrs[i])
-    #             for i in idx
-    #         ],
-    #         dtype=float,
-    #     )
-
-    #     n = len(idx)
-
-    #     mean_v = float(np.mean(v_vals))
-    #     mean_uv = float(np.mean(uv_vals))
-    #     mean_col = float(np.mean(col_vals))
-
-    #     if n >= 2:
-    #         std_col = float(np.std(col_vals, ddof=1))
-    #         sem_col = float(std_col / math.sqrt(n))
-    #     else:
-    #         std_col = math.nan
-    #         sem_col = math.nan
-
-    #     valid_w = np.isfinite(err_vals) & (err_vals > 0)
-
-    #     if np.any(valid_w):
-    #         weights = 1.0 / err_vals[valid_w] ** 2
-    #         weighted_mean_col = float(
-    #             np.sum(weights * col_vals[valid_w]) / np.sum(weights)
-    #         )
-    #         weighted_mean_col_err = float(math.sqrt(1.0 / np.sum(weights)))
-    #     else:
-    #         weighted_mean_col = mean_col
-    #         weighted_mean_col_err = sem_col
-
-    #     rows.append(
-    #         {
-    #             "family": fam,
-    #             "N": n,
-    #             "mean_V": mean_v,
-    #             "mean_UVW1_AB": mean_uv,
-    #             "mean_UVW1_minus_V": mean_col,
-    #             "std_UVW1_minus_V": std_col,
-    #             "sem_UVW1_minus_V": sem_col,
-    #             "weighted_mean_UVW1_minus_V": weighted_mean_col,
-    #             "weighted_mean_UVW1_minus_V_err": weighted_mean_col_err,
-    #         }
-    #     )
-
+    # Keep the original CSV schema for downstream compatibility.
+    fields = ["family", "N", "weighted_mean_UVW1_minus_V",
+              "weighted_mean_UVW1_minus_V_err", "std_UVW1_minus_V"]
     csv_path = output_dir / "taxonomy_colour_summary.csv"
-    tex_path = output_dir / "taxonomy_colour_summary.tex"
+    with csv_path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(base_rows)
 
-    # fieldnames = [
-    #     "family",
-    #     "N",
-    #     "mean_V",
-    #     "mean_UVW1_AB",
-    #     "mean_UVW1_minus_V",
-    #     "std_UVW1_minus_V",
-    #     "sem_UVW1_minus_V",
-    #     "weighted_mean_UVW1_minus_V",
-    #     "weighted_mean_UVW1_minus_V_err",
-    # ]
-    fieldnames = [
-        "family",
-        "N",
-        "weighted_mean_UVW1_minus_V",
-        "weighted_mean_UVW1_minus_V_err",
-        "std_UVW1_minus_V",
+    combined_path = output_dir / "taxonomy_colour_summary_combined.csv"
+    with combined_path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=["level", "display_group",
+                              "classes"] + fields)
+        writer.writeheader()
+        writer.writerows(base_rows + extended_rows)
+
+    tex_path = output_dir / "taxonomy_colour_summary.tex"
+    lines = [
+        r"\begin{table}[t]",
+        r"\centering",
+        r"\small",
+        r"\setlength{\tabcolsep}{2.5pt}",
+        r"\renewcommand{\arraystretch}{1.15}",
+        r"\caption{Object-level colours, "
+        r"$\mathcal{C}=\mathrm{UVW1}-V_{\rm pred}$, for the taxonomic "
+        r"groups and the extended comparison groups adopted in the "
+        r"colour--magnitude diagram. Numbers in parentheses indicate "
+        r"the number of objects of each individual taxonomic class. "
+        r"$\langle\mathcal{C}\rangle_{\rm w}$ is the inverse-variance "
+        r"weighted mean colour, quoted with its formal uncertainty. "
+        r"$s_{\rm obs}$ is the unweighted sample standard deviation, "
+        r"representing the observed object-to-object scatter rather "
+        r"than an intrinsic-scatter estimate. All colours and "
+        r"uncertainties are expressed in magnitudes. The extended "
+        r"groups reuse objects from the first block and are not "
+        r"independent samples. UNK denotes unclassified objects.}",
+        r"\label{tab:taxonomy_colour_summary}",
+        r"\begin{tabular}{@{}llcrr@{}}",
+        r"\hline",
+        r"Group & {\footnotesize Classes ($N$)} & $N$ & "
+        r"$\langle\mathcal{C}\rangle_{\rm w}$ & $s_{\rm obs}$ \\",
+        r"\hline",
     ]
 
-    with csv_path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(rows)
-
-    def _fmt(x: Any, ndigits: int = 3) -> str:
-        try:
-            xf = float(x)
-            if not math.isfinite(xf):
-                return "--"
-            return f"{xf:.{ndigits}f}"
-        except Exception:
+    def classes_tex(row):
+        if row["family"] == "UNK":
             return "--"
+        classes = [_latex_escape(c.strip().replace(" (", "("))
+                   for c in row["classes"].split(",")]
+        if len(classes) > 3:
+            content = r"\shortstack[l]{" + ", ".join(classes[:2]) + r",\\ " + ", ".join(classes[2:]) + "}"
+        else:
+            content = ", ".join(classes)
+        return r"{\footnotesize " + content + "}"
 
-    # with tex_path.open("w", encoding="utf-8") as f:
-    #     f.write("\\begin{table}[t]\n")
-    #     f.write("\\centering\n")
-    #     f.write("\\scriptsize\n")
-    #     f.write("\\caption{Mean UVW1--$V$ colour by taxonomic family.}\n")
-    #     f.write("\\label{tab:taxonomy_colour_summary}\n")
-    #     f.write("\\begin{tabular}{lrrrr}\n")
-    #     f.write("\\hline\n")
-    #     f.write(
-    #         "Family & $N$ & "
-    #         "$\\langle V \\rangle$ & "
-    #         "$\\langle m_{\\rm UVW1} \\rangle$ & "
-    #         "$\\langle {\\rm UVW1}-V \\rangle$ \\\\\n"
-    #     )
-    #     f.write("\\hline\n")
-
-    #     for r in rows:
-    #         fam = r["family"]
-    #         n = r["N"]
-    #         mean_v = _fmt(r["mean_V"])
-    #         mean_uv = _fmt(r["mean_UVW1_AB"])
-
-    #         # col = _fmt(r["weighted_mean_UVW1_minus_V"])
-    #         # col_err = _fmt(r["weighted_mean_UVW1_minus_V_err"])
-
-    #         # if col_err == "--":
-    #         #     col_tex = col
-    #         # else:
-    #         #     col_tex = f"{col} $\\pm$ {col_err}"
-    #         col, col_err = _format_value_err_pair(
-    #             _finite_float(r["weighted_mean_UVW1_minus_V"]),
-    #             _finite_float(r["weighted_mean_UVW1_minus_V_err"]),
-    #             sig_err=2,
-    #         )
-
-    #         if col and col_err:
-    #             col_tex = rf"${col} \pm {col_err}$"
-    #         elif col:
-    #             col_tex = col
-    #         else:
-    #             col_tex = "--"
-    #         f.write(
-    #             f"{fam} & {n} & {mean_v} & {mean_uv} & {col_tex} \\\\\n"
-    #         )
-
-    #     f.write("\\hline\n")
-    #     f.write("\\end{tabular}\n")
-    #     f.write("\n")
-    #     f.write(
-    #         "\\vspace{0.5ex}\n"
-    #         "\\footnotesize\n"
-    #         "The colour uncertainty corresponds to the uncertainty of the "
-    #         "weighted mean using the UVW1 photometric errors. The intrinsic "
-    #         "object-to-object scatter is reported in the accompanying CSV file.\n"
-    #     )
-    #     f.write("\\end{table}\n")
-
-    with tex_path.open("w", encoding="utf-8") as f:
-        f.write("\\begin{table}[t]\n")
-        f.write("\\centering\n")
-        f.write("\\small\n")
-
-        f.write(
-            "\\caption{Object-level UVW1--$V_{\\rm pred}$ colours by taxonomic "
-            "group. The quoted colour is the inverse-variance weighted mean of "
-            "the individual object-level colours, using the UVW1 photometric "
-            "uncertainties. $s_{\\rm obs}$ is the unweighted sample standard "
-            "deviation of the individual object-level colours within each group "
-            "and therefore describes the observed object-to-object scatter, "
-            "rather than an intrinsic-scatter estimate.}\n"
-        )
-
-        f.write("\\label{tab:taxonomy_colour_summary}\n")
-
-        # Spread the four columns across the full A&A column width.
-        f.write(
-            "\\begin{tabular}"
-            "{@{}l@{\\hspace{1.2em}}c"
-            "@{\\hspace{2.4em}}r"
-            "@{\\hspace{1.8em}}r@{}}\n"
-        )
-
-        f.write("\\hline\n")
-        f.write(
-            "Tax. & $N$ & "
-            "$\\langle {\\rm UVW1}-V_{\\rm pred}\\rangle$ & "
-            "$s_{\\rm obs}$ \\\\\n"
-        )
-        f.write("\\hline\n")
-
-        for r in rows:
-            fam = r["family"]
-            n = r["N"]
-
-            col, col_err = _format_value_err_pair(
-                _finite_float(r["weighted_mean_UVW1_minus_V"]),
-                _finite_float(r["weighted_mean_UVW1_minus_V_err"]),
-                sig_err=2,
-            )
-
-            if col and col_err:
-                col_tex = rf"${col} \pm {col_err}$"
-            elif col:
-                col_tex = col
-            else:
-                col_tex = "--"
-
-            # Observed object-to-object sample standard deviation (ddof=1).
-            s_obs = _fmt(r["std_UVW1_minus_V"])
-
-            f.write(
-                f"{fam} & {n} & {col_tex} & {s_obs} \\\\\n"
-            )
-
-        f.write("\\hline\n")
-        f.write("\\end{tabular}\n")
-        f.write("\\end{table}\n")
-        
-    print(f"[PLOTS][LATEX] Saved: {tex_path}")
-    print(f"[PLOTS][CSV] Saved: {csv_path}")
-
-    print("[PLOTS][COLOUR] Taxonomy colour summary:")
-    for r in rows:
-        print(
-            f"  {r['family']:>5s} "
-            f"N={r['N']:2d} "
-            f"<UVW1-Vpred>={_fmt(r['weighted_mean_UVW1_minus_V'])}"
-            f"±{_fmt(r['weighted_mean_UVW1_minus_V_err'])} "
-            f"s_obs={_fmt(r['std_UVW1_minus_V'])}"
-        )
-
+    for title, block in [("Taxonomic groups", base_rows),
+                         ("Complex-based groups", extended_rows)]:
+        lines.append(r"\multicolumn{5}{l}{\textit{" + title + r"}} \\[2pt]")
+        for row in block:
+            col, err = _format_value_err_pair(
+                row["weighted_mean_UVW1_minus_V"],
+                row["weighted_mean_UVW1_minus_V_err"], sig_err=2)
+            scatter = row["std_UVW1_minus_V"]
+            s_obs = f"{scatter:.3f}" if math.isfinite(scatter) else "--"
+            lines.append(" & ".join([
+                _latex_escape(row["display_group"]),
+                classes_tex(row), str(row["N"]),
+                rf"${col} \pm {err}$", s_obs,
+            ]) + r" \\")
+            print(f"[PLOTS][COLOUR] {row['level']} {row['display_group']}: "
+                  f"N={row['N']}, {row['classes']}; {col} +/- {err}; "
+                  f"s_obs={s_obs}")
+        lines.append(r"\hline")
+    lines.extend([r"\end{tabular}", r"\end{table}", ""])
+    tex_path.write_text("\n".join(lines), encoding="utf-8")
+    for path in (csv_path, combined_path, tex_path):
+        print(f"[PLOTS][COLOUR] Saved: {path}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,3 @@
+target_name,observation_id,n_frames,weighted_mean_rate,weighted_mean_rate_err,chi2_const,dof,p_const,reduced_chi2,sample_std,mean_err2,excess_variance,intrinsic_rms,fractional_variability,fractional_variability_err,lag1_autocorr,lag1_95_limit,white_noise_consistent,classification
+Pluto,0793183801,1,1.2840992842056553,0.04067724943780986,,,,,0.0,0.0016546386218258028,-0.0016546386218258028,0.0,0.0,,,,,undetermined
+Pobeda,0305540501,1,0.22621093118420413,0.03201977415565104,,,,,0.0,0.0010252659369788984,-0.0010252659369788984,0.0,0.0,,,,,undetermined
